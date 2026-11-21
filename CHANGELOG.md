@@ -1,0 +1,103 @@
+# Changelog
+
+All notable changes to this plugin. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
+[Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [0.7.0] — 2026-11-21
+
+Requires **DSH 0.2.2-rc.5** or newer: that release moved the sidebar into a
+scrolling grid (`scrollRegion > scrollArea`), which changes how the column may
+size itself. The 0.6.0 layout relies on `height: 100%` and no longer works there.
+
+### Added
+
+- **Project files card** (new): the current project's tree, one level at a time.
+  - Preview following: the previewed file is highlighted, its folders unfold, the
+    row is scrolled into view and selected. Switchable via *Follow the preview*.
+  - Inline rename (Enter commits, Escape cancels, blur commits).
+  - Delete moves the entry to the **system trash** (macOS Trash, Windows Recycle
+    Bin, Linux `gio trash`); the confirmation dialog accepts Escape and Enter.
+  - New file / new folder inside any folder, created and then opened straight in
+    the inline rename.
+  - Open with the real application (Cursor, VS Code, Zed…): the editor is listed
+    first, the OS default second; both show the application's own name and icon.
+  - Copy the selected paths, one file's path, or the project path.
+  - Auto refresh driven by the Host's file watch; folders that disappear are
+    pruned, expanded folders stay open. A 3 s poll is kept as a fallback.
+- **Resizable cards**: a divider between two cards, drag to resize, double click
+  to return to automatic sizes. Sizes are versioned (`layoutVersion`) so heights
+  saved under an older layout are ignored.
+- **Collapsed sidebar rail**: the plugin shrinks to a single icon (its own
+  artwork) that expands the sidebar again.
+- **Workspaces**
+  - Categories: create, rename, delete, collapse, drag a workspace onto one.
+  - *Move to category* is a combobox: filter the list, or type a new name to
+    create the category on the spot.
+  - Sessions show their **last activity** (`刚刚 / N分钟 / N小时 / N天 / N个月 / N年`).
+  - The workspace row no longer shows a session count; the category label shows
+    how many workspaces it holds.
+
+### Changed
+
+- The column measures the innermost bounded wrapper (the sidebar's scroll area)
+  and is given that height, capped by the viewport; the workspaces card takes the
+  remainder with a zero flex basis, the other two size from their content.
+- Search matches workspace **names and folder names**, not the full path — every
+  project sharing a common prefix previously matched every query.
+- Plugin card entry scanning stops once the plugin is disposed (no more
+  `cannot get required service "slots" in inactive context`).
+
+### Fixed
+
+- Dialogs pass their picker options and combobox suggestions through to the
+  component, so *Move to category* shows the list instead of an empty input.
+- Escape now closes confirm-only dialogs (delete), Enter confirms them.
+- A card that throws renders `Card failed: …` in place instead of emptying the
+  whole column.
+- Unreachable duplicate RPC branches removed from the Host half.
+
+- Blank sessions are listed like the shipped browser: only the one the main view
+  is showing; a fresh session disappears once you switch away.
+- Search no longer matches the whole path, so a shared folder prefix cannot make
+  every workspace match.
+
+### Engineering
+
+- `scripts/smoke.mjs` (`npm run smoke` / `node scripts/smoke.mjs`): loads the
+  client bundle the way the module loader does, checks the slot registrations,
+  renders every card with a stub React, verifies that all nine locale files carry
+  the same keys as English, and exercises the pure UI rules (search matching,
+  relative-time buckets, blank-session visibility, pin migration).
+- Windows: *open with editor* uses the shell's registered `Edit` verb and falls
+  back to the default handler.
+- Folder listings are cached for 30 s, so a preview that expands a deep path a
+  second time is instant.
+- The collapsed rail and the native panel list are detected through the shell's
+  `data-sidebar-*` attributes first, with class-name scans as the fallback.
+- Requirements live in `sidebar-cards-dev/spec.md`; changes start there.
+
+## [0.6.0] — 2026-11-15
+
+- Card sidebar with Workspaces, Plugins and Files cards; resizable cards;
+  nine UI languages shipped as `locale/ui/*.json`; bilingual README.
+
+## [0.5.0] — 2026-11-13
+
+- Nine UI languages, plugin discovery entries, drag-to-group plugins.
+
+## [0.4.0] — 2026-11-11
+
+- Traditional Chinese, Japanese and French.
+
+## [0.3.0] — 2026-11-10
+
+- Bilingual UI with a language switch.
+
+## [0.2.0] — 2026-11-08
+
+- Workspace sorting and session-aware search.
+
+## [0.1.0] — 2026-11-05
+
+- First release: card-style sidebar for DSH.

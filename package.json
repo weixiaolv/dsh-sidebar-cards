@@ -1,6 +1,6 @@
 {
   "name": "dsh-sidebar-cards",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "Card-style left sidebar: workspace and session management, plugin management, and project file management.",
   "type": "module",
   "main": "index.js",
@@ -53,6 +53,7 @@
     "locale/ui/*.json",
     "README.md",
     "README.zh.md",
+    "CHANGELOG.md",
     "LICENSE"
   ],
   "dsh": {
@@ -66,5 +67,8 @@
         "@deepseek-ai/dsh-client-ui-workspace"
       ]
     }
+  },
+  "scripts": {
+    "smoke": "node scripts/smoke.mjs"
   }
 }

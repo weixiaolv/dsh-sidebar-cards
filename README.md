@@ -18,13 +18,15 @@ dsh plugin --profile web add dsh-sidebar-cards
 ```
 
 Then add the bundle to the profile's `dsh.profile.bundles` list (or enable it on the
-Plugins page) and restart `dsh web`. Requires DSH `0.2.1-rc.3` or newer; checked on
-`0.2.2-rc.1`.
+Plugins page) and restart `dsh web`. Requires DSH `0.2.2-rc.5` or newer: that release moved the sidebar into a
+scrolling area, which this layout follows.
 
 ## What you get
 
 - **Workspaces** — your projects in categories you create, with the session actions you
-  expect: rename, pin, fork, archive, and a native context menu on every row.
+  expect: rename, pin, fork, archive, and a native context menu on every row. Sessions
+  show when they last changed, categories show how many workspaces they hold, and
+  *Move to category* is a searchable picker that can create the category for you.
 - **Plugins** — every panel and shortcut entry in one place, grouped however you like,
   hidden when you do not need them.
 - **Files** — the current project's tree, one level at a time, with copy and open actions.
@@ -33,18 +35,20 @@ Plugins page) and restart `dsh web`. Requires DSH `0.2.1-rc.3` or newer; checked
   entry stay native, and switching back leaves no trace.
 - **Resizable cards** — drag the divider between two cards to give one more room; a
   double click hands the height back to the layout. Sizes are remembered.
+- **Collapses with the sidebar** — when you fold the sidebar into its icon rail, this
+  plugin leaves one icon behind; clicking it brings the cards back.
 - Follows your DSH theme — light and dark need no separate configuration.
 
 ## Capabilities
 
 | Card | What it does |
 | --- | --- |
-| Workspaces | Create / rename / delete / collapse categories; drag workspaces between them, rename, delete, start a session in one; open, rename, pin, fork or archive sessions (archiving a running session asks first), copy the session id; five sessions per workspace by default, with "show more" adding ten at a time; the open session and the workspace that holds it are marked |
+| Workspaces | Create / rename / delete / collapse categories; drag workspaces between them or use *Move to category* (a combobox that filters existing categories and creates a new one from the typed name); rename, delete, start a session in one; open, rename, pin, fork or archive sessions (archiving a running session asks first), copy the session id; session rows show their last activity (just now / N min / N h / N d / N mo / N y); five sessions per workspace by default, with "show more" adding ten at a time; blank sessions behave like the shipped browser (only the one being viewed is listed); the open session and the workspace that holds it are marked |
 | Workspaces, view options | Three-way archived filter; sort workspaces by name or by their latest session, each in either direction (re-picking the active mode flips it); expand or collapse everything |
-| Search | Matches a workspace's own title and path, and also keeps a workspace whose sessions match; matched counts show on each row, and an "expand all hits" switch unfolds the results without changing your saved fold state |
+| Search | Matches a workspace's name and folder name (never the whole path, whose shared prefix would match everything) and keeps a workspace when one of its sessions matches by title; an "expand all hits" switch unfolds the results without changing your saved fold state |
 | Language | Every label ships in nine languages: English, Simplified and Traditional Chinese, Japanese, French, German, Spanish, Portuguese and Russian. The default follows the browser — zh-CN/SG to Simplified, zh-TW/HK/MO to Traditional, ja/fr/de/es/pt/ru to their own, anything else to English. In the Workspaces card's view options a Language row shows the language in force and opens a menu beside it holding “follow browser” and the nine languages |
 | Plugins | Collects every panel and shortcut entry; your own groups, drag to regroup, hide / restore, click to open; its menu also opens the plugin list and starts a Creator session with a sidebar-plugin draft; collapsed by default |
-| Files | The current project's tree, root taken from the session you are looking at. Folders load on demand and sort before files, each file with a type-coloured icon. A click selects a file and opens its preview; ⌘/Ctrl-click toggles and Shift-click extends the selection. The header copies the selected paths; the options menu offers reveal in Finder / File Explorer, open with the system default (labelled with the application's own name and icon when the system reports them), copy file paths or the project path, and expand / collapse all |
+| Files | The current project's tree, root taken from the session you are looking at. Folders load on demand and sort before files, each file with a type-coloured icon. A click selects a file and opens its preview; ⌘/Ctrl-click toggles and Shift-click extends the selection. The tree follows the file being previewed — highlighted row, closed folders opening — and the options menu turns that following off. The tree refreshes on its own while the card is open — a file removed in Finder disappears without folding anything you had open. Right-click (or the row's ⋯) offers rename, delete and copy path for any file or folder, opens a file in the system's default application, and makes a new file or folder inside any folder (it opens straight in rename); delete moves the entry to the system trash (Trash on macOS, Recycle Bin on Windows), never unlinks it. The header copies the selected paths; the options menu offers reveal in Finder / File Explorer, open with the system default (labelled with the application's own name and icon when the system reports them), copy file paths or the project path, and expand / collapse all |
 
 ## Settings
 

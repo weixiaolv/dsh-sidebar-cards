@@ -15,9 +15,11 @@
  * response envelope stay the Host's own.
  */
 
+import { execFile } from 'node:child_process'
 import { promises as fs } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { promisify } from 'node:util'
 import { fileURLToPath } from 'node:url'
 
 const PACKAGE = 'dsh-sidebar-cards'
@@ -31,6 +33,65 @@ const STATE_DIR = process.env.DSC_STATE_DIR
   : path.join(os.homedir(), '.dsh', 'sidebar-cards')
 const STATE_FILE = path.join(STATE_DIR, 'state.json')
 // UI copy ships as plain JSON beside the package, one file per language.
+const run = promisify(execFile)
+
+/**
+ * Move one path to the operating system's own trash, so a delete from the card
+ * is always recoverable: the macOS Trash, the Windows Recycle Bin, or the
+ * freedesktop Trash on Linux. Nothing is ever unlinked in place.
+ */
+async function trashPath(target) {
+  if (process.platform === 'darwin') {
+    // Moving inside the user's home keeps the file on the boot volume, where
+    // ~/.Trash is the real trash; anything else goes through Finder so the
+    // volume's own .Trashes folder is used.
+    const home = os.homedir()
+    const inHome = target === home || target.startsWith(home + path.sep)
+    if (inHome) {
+      const bin = path.join(home, '.Trash')
+      await fs.mkdir(bin, { recursive: true })
+      const base = path.basename(target)
+      const stamp = new Date().toISOString().replace(/[-:T]/g, '').slice(0, 14)
+      let next = path.join(bin, base)
+      if (await exists(next)) next = path.join(bin, stamp + '-' + base)
+      let suffix = 2
+      while (await exists(next)) {
+        next = path.join(bin, stamp + '-' + suffix + '-' + base)
+        suffix += 1
+      }
+      try {
+        await fs.rename(target, next)
+        return next
+      } catch (error) {
+        if (error && error.code !== 'EXDEV') throw error
+      }
+    }
+    await run('osascript', ['-e', 'tell application "Finder" to delete POSIX file ' + JSON.stringify(target)])
+    return target
+  }
+  if (process.platform === 'win32') {
+    const escaped = target.replace(/'/g, "''")
+    const script =
+      "Add-Type -AssemblyName Microsoft.VisualBasic; " +
+      "if (Test-Path -LiteralPath '" + escaped + "' -PathType Container) { " +
+      "[Microsoft.VisualBasic.FileIO.FileSystem]::DeleteDirectory('" + escaped + "','OnlyErrorDialogs','SendToRecycleBin') } else { " +
+      "[Microsoft.VisualBasic.FileIO.FileSystem]::DeleteFile('" + escaped + "','OnlyErrorDialogs','SendToRecycleBin') }"
+    await run('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script])
+    return target
+  }
+  // freedesktop trash: gio honours the spec (and the volume's own trash dir).
+  await run('gio', ['trash', '--', target])
+  return target
+}
+
+async function exists(candidate) {
+  try {
+    await fs.lstat(candidate)
+    return true
+  } catch {
+    return false
+  }
+}
 const PACKAGE_DIR = path.dirname(fileURLToPath(import.meta.url))
 const UI_LOCALE_DIR = path.join(PACKAGE_DIR, 'locale', 'ui')
 const UI_LANGUAGES = new Set(['en', 'zh-Hans', 'zh-Hant', 'ja', 'fr', 'de', 'es', 'pt', 'ru'])
@@ -139,6 +200,8 @@ function normalizeState(raw) {
     'visible',
     'archived',
     'workspaceCollapsed',
+    'layoutVersion',
+    'filesFollow',
     'panelPins',
     'workspaceSort',
     'workspaceSortDir',
@@ -248,6 +311,133 @@ async function handleState(scope, request) {
       if (count === 0) await logHost('strings: no locale/ui/*.json under ' + UI_LOCALE_DIR)
       else await logHost('strings: served ' + String(count) + ' languages (' + String(Object.keys(languages).length) + ')')
       return reply(rpcId, { ok: true, value: { languages } })
+    }
+    if (method === 'openWithApp') {
+      const body = call.payload && typeof call.payload === 'object' ? call.payload : {}
+      const target = typeof body.path === 'string' ? body.path : ''
+      const app = typeof body.app === 'string' ? body.app.trim() : ''
+      if (target === '' || app === '') return reply(rpcId, refusal('bad-request', 'path and app are required'))
+      try {
+        await fs.lstat(target)
+      } catch (error) {
+        return reply(rpcId, refusal('not-found', describeError(error)))
+      }
+      try {
+        if (process.platform === 'darwin') {
+          await run('open', ['-a', app, '--', target])
+        } else if (process.platform === 'win32') {
+          // Windows has no "open with this app name" alongside a path; the shell
+          // does expose the registered editor through the Edit verb, and falls back
+          // to the default handler when no editor is registered.
+          const escaped = target.replace(/'/g, "''")
+          const script =
+            "try { Start-Process -LiteralPath '" +
+            escaped +
+            "' -Verb Edit -ErrorAction Stop } catch { Start-Process -LiteralPath '" +
+            escaped +
+            "' }"
+          await run('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script])
+        } else {
+          await run('xdg-open', [target])
+        }
+        return reply(rpcId, { ok: true, value: {} })
+      } catch (error) {
+        return reply(rpcId, refusal('file-operation-failed', describeError(error)))
+      }
+    }
+    if (method === 'dirCreate') {
+      const body = call.payload && typeof call.payload === 'object' ? call.payload : {}
+      const root = typeof body.root === 'string' ? body.root : ''
+      const dir = typeof body.dir === 'string' ? body.dir : ''
+      const name = typeof body.name === 'string' ? body.name.trim() : ''
+      if (root === '' || dir === '' || name === '') return reply(rpcId, refusal('bad-request', 'root, dir and name are required'))
+      if (name === '.' || name === '..' || name.indexOf('/') !== -1 || name.indexOf('\\') !== -1) {
+        return reply(rpcId, refusal('bad-request', 'invalid name'))
+      }
+      let rootReal
+      let dirReal
+      try {
+        rootReal = await fs.realpath(root)
+        dirReal = await fs.realpath(dir)
+      } catch (error) {
+        return reply(rpcId, refusal('not-found', describeError(error)))
+      }
+      if (dirReal !== rootReal && !dirReal.startsWith(rootReal + path.sep)) {
+        return reply(rpcId, refusal('bad-request', 'folder is outside the workspace'))
+      }
+      try {
+        const target = path.join(dirReal, name)
+        await fs.mkdir(target)
+        return reply(rpcId, { ok: true, value: { path: target } })
+      } catch (error) {
+        return reply(rpcId, refusal('file-operation-failed', describeError(error)))
+      }
+    }
+    if (method === 'fileCreate') {
+      const body = call.payload && typeof call.payload === 'object' ? call.payload : {}
+      const root = typeof body.root === 'string' ? body.root : ''
+      const dir = typeof body.dir === 'string' ? body.dir : ''
+      const name = typeof body.name === 'string' ? body.name.trim() : ''
+      if (root === '' || dir === '' || name === '') return reply(rpcId, refusal('bad-request', 'root, dir and name are required'))
+      if (name === '.' || name === '..' || name.indexOf('/') !== -1 || name.indexOf('\\') !== -1) {
+        return reply(rpcId, refusal('bad-request', 'invalid name'))
+      }
+      let rootReal
+      let dirReal
+      try {
+        rootReal = await fs.realpath(root)
+        dirReal = await fs.realpath(dir)
+      } catch (error) {
+        return reply(rpcId, refusal('not-found', describeError(error)))
+      }
+      if (dirReal !== rootReal && !dirReal.startsWith(rootReal + path.sep)) {
+        return reply(rpcId, refusal('bad-request', 'folder is outside the workspace'))
+      }
+      try {
+        const target = path.join(dirReal, name)
+        await fs.writeFile(target, '', { flag: 'wx' })
+        return reply(rpcId, { ok: true, value: { path: target } })
+      } catch (error) {
+        return reply(rpcId, refusal('file-operation-failed', describeError(error)))
+      }
+    }
+    if (method === 'fileRename' || method === 'fileDelete') {
+      const body = call.payload && typeof call.payload === 'object' ? call.payload : {}
+      const root = typeof body.root === 'string' ? body.root : ''
+      const target = typeof body.path === 'string' ? body.path : ''
+      if (root === '' || target === '') return reply(rpcId, refusal('bad-request', 'root and path are required'))
+      let rootReal
+      try {
+        rootReal = await fs.realpath(root)
+      } catch (error) {
+        return reply(rpcId, refusal('bad-request', 'workspace root is not readable: ' + describeError(error)))
+      }
+      const resolved = path.resolve(target)
+      let parentReal
+      try {
+        parentReal = await fs.realpath(path.dirname(resolved))
+      } catch (error) {
+        return reply(rpcId, refusal('not-found', 'parent folder is missing: ' + describeError(error)))
+      }
+      const inside = parentReal === rootReal || parentReal.startsWith(rootReal + path.sep)
+      if (!inside || resolved === rootReal) return reply(rpcId, refusal('bad-request', 'path is outside the workspace'))
+      try {
+        if (method === 'fileRename') {
+          const name = typeof body.name === 'string' ? body.name.trim() : ''
+          if (name === '' || name === '.' || name === '..' || name.indexOf('/') !== -1 || name.indexOf('\\') !== -1) {
+            return reply(rpcId, refusal('bad-request', 'invalid name'))
+          }
+          const next = path.join(parentReal, name)
+          if (next === resolved) return reply(rpcId, { ok: true, value: { path: next } })
+          await fs.rename(resolved, next)
+          return reply(rpcId, { ok: true, value: { path: next } })
+        }
+        await fs.lstat(resolved)
+        const trashed = await trashPath(resolved)
+        return reply(rpcId, { ok: true, value: { trashed } })
+      } catch (error) {
+        return reply(rpcId, refusal('file-operation-failed', describeError(error)))
+      }
     }
     if (method === 'save') {
       const incoming = isRecord(call.payload) && Object.prototype.hasOwnProperty.call(call.payload, 'state') ? call.payload.state : call.state

@@ -73,6 +73,7 @@ function build(require) {
 		const ARCHIVED_MODES = ['default', 'show', 'only']
 
 		let ctxRef = null
+		let disposed = false
 
 		/* ------------------------------------------------------------ utilities */
 
@@ -126,6 +127,12 @@ function build(require) {
  * lives in `locale/ui/<language>.json` and is fetched once per page.
  */
 		const EN_STRINGS = {
+			"time.now": "now",
+			"time.minutes": "{n} min",
+			"time.hours": "{n} h",
+			"time.days": "{n} d",
+			"time.months": "{n} mo",
+			"time.years": "{n} y",
 			"card.workspaces": "Workspaces",
 			"card.plugins": "Plugins",
 			"card.unassigned": "Uncategorized",
@@ -160,24 +167,44 @@ function build(require) {
 			"files.error": "Could not read this folder",
 			"files.truncated": "List shortened",
 			"files.copyFiles": "Copy file paths",
-			"files.copyNames": "Copy file names",
-			"files.clearSelection": "Clear selection",
-			"files.namesCopied": "File names copied",
 			"files.copyFile": "Copy file path",
 			"files.openWith": "Open folder with…",
 			"files.options": "Folder options",
 			"files.noSelection": "Select a file first",
-			"files.collapseAll": "Collapse all folders",
 			"files.copyPath": "Copy project path",
+			"time.time.now": "now",
+			"time.time.minutes": "{n} min",
+			"time.time.hours": "{n} h",
+			"time.time.days": "{n} d",
+			"time.time.months": "{n} mo",
+			"time.time.years": "{n} y",
+			"files.rename": "Rename",
+			"files.newFile": "New file",
+			"files.newFolder": "New folder",
+			"files.createFolderFailed": "Could not create the folder",
+			"files.createFailed": "Could not create the file",
+			"files.delete": "Delete",
+			"files.deleteConfirm": "Move “{name}” to the {bin}?",
+			"files.deleteFolderConfirm": "Move the folder “{name}” and everything inside it to the {bin}?",
+			"files.binTrash": "Trash",
+			"files.binRecycle": "Recycle Bin",
+			"files.renameFailed": "Rename failed",
+			"files.deleteFailed": "Could not move it to the trash",
+			"files.copyOne": "Copy path",
+			"files.entryOptions": "File actions",
+			"files.revealFinder": "Reveal in Finder",
+			"files.revealExplorer": "Reveal in File Explorer",
+			"files.revealGeneric": "Reveal in the file manager",
+			"files.openDefault": "Open with the system default",
+			"files.openFailed": "Could not open the file",
+			"files.openEditor": "Open in the default editor",
 			"files.revealFinder": "Reveal in Finder",
 			"files.revealExplorer": "Reveal in File Explorer",
 			"files.revealGeneric": "Reveal in the file manager",
 			"files.openDefault": "Open with the system default",
 			"files.openWithApp": "Open with {app}",
-			"files.fileManager": "File manager",
 			"files.reveal": "Show in {app}",
 			"files.expandLimited": "Expanded the first folders only",
-			"files.directoryActions": "Folder actions…",
 			"files.noPath": "No project folder",
 			"files.copyDone": "Path copied",
 			"files.reload": "Reload",
@@ -205,6 +232,7 @@ function build(require) {
 			"workspace.rename": "Rename workspace",
 			"workspace.copyPath": "Copy path",
 			"workspace.moveTo": "Move to category",
+			"workspace.moveToPlaceholder": "Type to filter, or name a new category",
 			"workspace.moveOut": "Remove from category",
 			"workspace.delete": "Delete workspace",
 			"workspace.deleteMessage": "Removes it from this list only; the folder on disk is untouched.",
@@ -368,6 +396,25 @@ function build(require) {
 			return out
 		}
 
+		/**
+		 * How long ago a session last changed, in the shipped browser's own buckets
+		 * ("3小时", "23天", "1个月"). Coarse on purpose: a sidebar label, not a log.
+		 */
+		function relativeTime(value) {
+			const stamp = timeOf(value)
+			if (!stamp) return ''
+			const minutes = Math.floor((Date.now() - stamp) / 60000)
+			if (minutes < 1) return t('time.now')
+			if (minutes < 60) return tf('time.minutes', { n: minutes })
+			const hours = Math.floor(minutes / 60)
+			if (hours < 24) return tf('time.hours', { n: hours })
+			const days = Math.floor(hours / 24)
+			if (days < 30) return tf('time.days', { n: days })
+			const months = Math.floor(days / 30)
+			if (months < 12) return tf('time.months', { n: months })
+			return tf('time.years', { n: Math.floor(months / 12) })
+		}
+
 		function shortName(packageName) {
 			return String(packageName || '')
 				.replace(/^@[^/]+\//, '')
@@ -408,6 +455,8 @@ function build(require) {
 			visible: {},
 			archived: 'default',
 			workspaceCollapsed: false,
+			layoutVersion: 4,
+			filesFollow: true,
 			panelPins: { workspaces: null, plugins: null, files: null },
 			workspaceSort: 'manual',
 			workspaceSortDir: 'asc',
@@ -449,7 +498,12 @@ function build(require) {
 				visible: asRecord(merged.visible),
 				archived: ARCHIVED_MODES.indexOf(merged.archived) === -1 ? 'default' : merged.archived,
 				workspaceCollapsed: merged.workspaceCollapsed === true,
+				// Pins only survive inside the layout that produced them: heights saved
+				// under an older layout (or an older DSH) must not shrink a card now.
+				layoutVersion: 4,
+				filesFollow: merged.filesFollow !== false,
 				panelPins: (() => {
+					if (merged.layoutVersion !== 4) return { workspaces: null, plugins: null, files: null }
 					const raw = merged.panelPins && typeof merged.panelPins === 'object' ? merged.panelPins : {}
 					const pick = (key) => (typeof raw[key] === 'number' && raw[key] > 0 ? Math.round(raw[key]) : null)
 					return { workspaces: pick('workspaces'), plugins: pick('plugins'), files: pick('files') }
@@ -548,6 +602,17 @@ function build(require) {
 			}
 			const rpc = connection && connection.rpc
 			return rpc && typeof rpc.call === 'function' ? rpc : null
+		}
+
+		/** Like `hostCall`, but keeps the failure envelope (code and message). */
+		async function hostCallRaw(method, payload) {
+			const rpc = getRpc()
+			if (!rpc) return null
+			try {
+				return await rpc.call(RPC_CHANNEL, RPC_ENDPOINT, { method, payload })
+			} catch {
+				return null
+			}
 		}
 
 		async function hostCall(method, payload) {
@@ -831,8 +896,45 @@ function build(require) {
 					inputRef.current.select()
 				}
 			}, [])
+
+			// A confirm-only dialog has no input to hold focus, so Escape and Enter are
+			// read from the document: cancel and confirm work on the whole page.
+			React.useEffect(() => {
+				const onKeyDown = (event) => {
+					if (event.key === 'Escape') {
+						event.preventDefault()
+						props.onCancel()
+						return
+					}
+					if (event.key === 'Enter' && props.confirmOnly === true) {
+						event.preventDefault()
+						props.onSubmit()
+					}
+				}
+				document.addEventListener('keydown', onKeyDown)
+				return () => document.removeEventListener('keydown', onKeyDown)
+			}, [])
+			const combo = Array.isArray(props.suggestions)
+			const [highlight, setHighlight] = React.useState(-1)
+			const typed = value.trim().toLowerCase()
+			const filtered = combo
+				? typed === ''
+					? props.suggestions
+					: props.suggestions.filter((item) => String(item.label).toLowerCase().indexOf(typed) !== -1)
+				: []
+			const pick = (item) => props.onSubmit({ value: item.value, text: item.label })
+			const submitValue = (value) => props.onSubmit(value)
 			const submit = () => {
+				if (Array.isArray(props.options)) return
 				if (props.confirmOnly === true) return props.onSubmit()
+				if (combo) {
+					if (highlight >= 0 && filtered[highlight] !== undefined) return pick(filtered[highlight])
+					const typedValue = value.trim()
+					if (typedValue === '') return
+					const exact = props.suggestions.find((item) => String(item.label).toLowerCase() === typedValue.toLowerCase())
+					if (exact !== undefined) return pick(exact)
+					return props.onSubmit({ value: undefined, text: typedValue })
+				}
 				const trimmed = value.trim()
 				if (trimmed === '' && props.allowEmpty !== true) return
 				props.onSubmit(trimmed)
@@ -854,7 +956,68 @@ function build(require) {
 					},
 					h('div', { className: 'dsc-dialog-title' }, props.title),
 					props.message ? h('div', { className: 'dsc-dialog-message' }, props.message) : null,
-					props.confirmOnly === true
+					combo
+						? h(
+								'div',
+								{ className: 'dsc-combo' },
+								h('input', {
+									ref: inputRef,
+									className: 'dsc-input',
+									value,
+									placeholder: props.placeholder || '',
+									onChange: (event) => {
+										setValue(event.target.value)
+										setHighlight(-1)
+									},
+									onKeyDown: (event) => {
+										if (event.key === 'ArrowDown' && filtered.length > 0) {
+											event.preventDefault()
+											setHighlight((current) => (current + 1) % filtered.length)
+										} else if (event.key === 'ArrowUp' && filtered.length > 0) {
+											event.preventDefault()
+											setHighlight((current) => (current <= 0 ? filtered.length - 1 : current - 1))
+										}
+									}
+								}),
+								filtered.length > 0
+									? h(
+											'div',
+											{ className: 'dsc-combo-list' },
+											filtered.map((item, index) =>
+												h(
+													'button',
+													{
+														key: String(item.value),
+														type: 'button',
+														className: 'dsc-dialog-option' + (index === highlight ? ' dsc-dialog-option-active' : ''),
+														onMouseDown: (event) => event.preventDefault(),
+														onClick: () => pick(item)
+													},
+													item.label
+												)
+											)
+										)
+									: null
+							)
+						: Array.isArray(props.options)
+						? h(
+								'div',
+								{ className: 'dsc-dialog-options' },
+								props.options.map((option) =>
+									h(
+										'button',
+										{
+											key: String(option.value),
+											type: 'button',
+											className: 'dsc-dialog-option' + (option.active ? ' dsc-dialog-option-active' : ''),
+											onClick: () => submitValue(option.value)
+										},
+										option.label,
+										option.active ? h('span', { className: 'dsc-dialog-check' }, '✓') : null
+									)
+								)
+							)
+						: props.confirmOnly === true
 						? null
 						: h('input', {
 								ref: inputRef,
@@ -1338,7 +1501,7 @@ function build(require) {
 				{
 					'data-card': 'plugins',
 					className: 'dsc-card dsc-plugincard',
-					style: open && typeof props.size === 'number' ? { height: String(props.size) + 'px' } : undefined
+					style: open ? props.style : undefined
 				},
 				h(
 					CardHeader,
@@ -1438,6 +1601,8 @@ function build(require) {
 							confirmOnly: dialog.confirmOnly,
 							danger: dialog.danger,
 							confirmLabel: dialog.confirmLabel,
+							options: dialog.options,
+							suggestions: dialog.suggestions,
 							onCancel: () => setDialog(null),
 							onSubmit: dialog.onSubmit
 						})
@@ -1607,6 +1772,13 @@ function build(require) {
 			const [notice, setNotice] = React.useState(null)
 			const [defaultApp, setDefaultApp] = React.useState(null)
 			const [revealIcon, setRevealIcon] = React.useState(null)
+			const [previewPath, setPreviewPath] = React.useState(undefined)
+			// A click already knows the answer; the watcher must not race it with the
+			// tab address that has not committed yet.
+			const clickedAtRef = React.useRef(0)
+			const [dialog, setDialog] = React.useState(null)
+			// Inline rename: the row itself becomes an input, like an explorer tree.
+			const [editing, setEditing] = React.useState(null)
 
 			const activeSessionId = React.useMemo(() => {
 				const byId = sSnap.byId || {}
@@ -1657,10 +1829,44 @@ function build(require) {
 				return best
 			}, [activeSessionId, wsSnap, sSnap])
 
+			// Listings seen in the last 30s render immediately; the fetch still runs so
+			// the tree stays current. This is what removes the "deep folder takes a
+			// moment to appear" delay when a preview expands the same path twice.
+			const dirCacheRef = React.useRef(new Map())
+			const DIR_CACHE_MS = 30000
+			const readCachedDir = (path) => {
+				const hit = dirCacheRef.current.get(path)
+				if (hit === undefined) return undefined
+				if (Date.now() - hit.at > DIR_CACHE_MS) {
+					dirCacheRef.current.delete(path)
+					return undefined
+				}
+				return hit
+			}
+			const rememberDir = (path, entries, truncated) => {
+				const cache = dirCacheRef.current
+				cache.set(path, { at: Date.now(), entries, truncated })
+				if (cache.size > 240) {
+					const oldest = [...cache.entries()].sort((left, right) => left[1].at - right[1].at).slice(0, 80)
+					for (const [key] of oldest) cache.delete(key)
+				}
+			}
+
 			const listDir = React.useCallback(
 				(path) => {
 					if (activeSessionId === undefined) return Promise.resolve()
-					setDirs((current) => Object.assign({}, current, { [path]: { status: 'loading', entries: [] } }))
+					const cached = readCachedDir(path)
+					if (cached !== undefined) {
+						setDirs((current) =>
+							current[path] !== undefined && current[path].status === 'ready'
+								? current
+								: Object.assign({}, current, {
+										[path]: { status: 'ready', entries: cached.entries, truncated: cached.truncated === true }
+									})
+						)
+					} else {
+						setDirs((current) => Object.assign({}, current, { [path]: { status: 'loading', entries: [] } }))
+					}
 					let call
 					try {
 						const remote = safeService('remote') || (ctxRef && ctxRef.remote)
@@ -1678,12 +1884,14 @@ function build(require) {
 								return []
 							}
 							const value = result.value || {}
+							const entries = value.entries || []
+							rememberDir(path, entries, value.truncated === true)
 							setDirs((current) =>
 								Object.assign({}, current, {
-									[path]: { status: 'ready', entries: value.entries || [], truncated: value.truncated === true }
+									[path]: { status: 'ready', entries, truncated: value.truncated === true }
 								})
 							)
-							return value.entries || []
+							return entries
 						})
 						.catch((error) => {
 							setDirs((current) => Object.assign({}, current, { [path]: { status: 'error', entries: [], message: describe(error) } }))
@@ -1701,6 +1909,322 @@ function build(require) {
 				setFailure(null)
 				if (activeSessionId !== undefined && workspacePath !== undefined) listDir(workspacePath)
 			}, [activeSessionId, workspacePath, tick, listDir])
+
+			// The newest fold/list state, readable from the polling callback without
+			// restarting the interval on every toggle.
+			const dirsRef = React.useRef(dirs)
+			dirsRef.current = dirs
+			const expandedRef = React.useRef(expanded)
+			expandedRef.current = expanded
+			const selectionRef = React.useRef(selection)
+			selectionRef.current = selection
+
+			/**
+			 * The file the right sidebar is showing, as a path relative to the
+			 * project. The address comes from the tab's own navigation, so a preview
+			 * opened from a chat link is followed too, not only our own clicks.
+			 */
+			const readPreviewPath = () => {
+				const sidebarRight = safeService('sidebarRight')
+				if (!sidebarRight || typeof sidebarRight.active !== 'function' || activeSessionId === undefined) return undefined
+				let tab
+				try {
+					tab = sidebarRight.active()
+				} catch {
+					return undefined
+				}
+				if (tab === undefined) return undefined
+				let address = typeof tab.contentId === 'string' ? tab.contentId : undefined
+				try {
+					const occurrence =
+						sidebarRight.tabDomain && typeof sidebarRight.tabDomain.occurrence === 'function'
+							? sidebarRight.tabDomain.occurrence(activeSessionId, { id: tab.id })
+							: undefined
+					const snapshot = occurrence && occurrence.navigation ? occurrence.navigation.getSnapshot() : undefined
+					if (snapshot && typeof snapshot.address === 'string') address = snapshot.address
+				} catch {
+					/* a tab that has not committed its occurrence yet keeps contentId */
+				}
+				const prefix = 'dsh-resource://file/session/'
+				if (typeof address !== 'string' || address.indexOf(prefix) !== 0) return undefined
+				const rest = address.slice(prefix.length)
+				const stop = rest.search(/[?#]/)
+				const body = stop === -1 ? rest : rest.slice(0, stop)
+				const segments = body.split('/')
+				const rawSession = segments.shift()
+				if (rawSession === undefined || rawSession === '' || segments.length === 0) return undefined
+				let sessionId
+				try {
+					sessionId = decodeURIComponent(rawSession)
+				} catch {
+					return undefined
+				}
+				if (sessionId !== activeSessionId) return undefined
+				try {
+					return segments.map((segment) => decodeURIComponent(segment)).join('/')
+				} catch {
+					return undefined
+				}
+			}
+
+			React.useEffect(() => {
+				if (stateNow.filesCollapsed === true) return undefined
+				// A single failed read must not drop the highlight: the tab may still be
+				// committing its occurrence. Clear only after a few misses in a row.
+				let misses = 0
+				const sync = () => {
+					// Give our own click a moment: the tab commits its address a frame or
+					// two later, and a read in between would rewind the highlight.
+					if (Date.now() - clickedAtRef.current < 1000) return
+					const next = readPreviewPath()
+					if (next !== undefined) {
+						misses = 0
+						setPreviewPath(next)
+						return
+					}
+					misses += 1
+					if (misses >= 3) setPreviewPath(undefined)
+				}
+				sync()
+				const interval = setInterval(() => {
+					if (typeof document !== 'undefined' && document.visibilityState === 'visible') sync()
+				}, 250)
+				return () => clearInterval(interval)
+			}, [stateNow.filesCollapsed, activeSessionId, workspacePath])
+
+			/**
+			 * Bring one file into view: unfold the folders leading to it, select it and
+			 * scroll to its row. Shared by the preview watcher and by our own clicks,
+			 * so clicking a file that is already previewed still re-follows it.
+			 */
+			const revealFile = (relativePath) => {
+				if (workspacePath === undefined) return
+				const parts = relativePath.split('/')
+				parts.pop()
+				const ancestors = []
+				let relative = ''
+				for (const part of parts) {
+					relative = relative === '' ? part : relative + '/' + part
+					ancestors.push(relative)
+				}
+				if (ancestors.length > 0) {
+					setExpanded((current) => {
+						const next = current.slice()
+						let changed = false
+						for (const ancestor of ancestors) {
+							const absolute = workspacePath + '/' + ancestor
+							if (next.indexOf(absolute) === -1) {
+								next.push(absolute)
+								changed = true
+							}
+						}
+						return changed ? next : current
+					})
+					for (const ancestor of ancestors) {
+						const absolute = workspacePath + '/' + ancestor
+						if (dirsRef.current[absolute] === undefined) listDir(absolute)
+					}
+				}
+				// Selection follows the preview too, so the copy actions act on what
+				// is on screen; a modifier click that only changes the selection is
+				// left alone because it never changes the preview.
+				setSelection((current) => (current.length === 1 && current[0] === relativePath ? current : [relativePath]))
+				setAnchor(relativePath)
+				scrollToRowRef.current(relativePath, 0)
+			}
+
+			/**
+			 * The row only exists after its folders finish loading, so the scroll is
+			 * retried for a few frames instead of being attempted once too early.
+			 */
+			const scrollToRow = (relativePath, attempt) => {
+				const deck = document.querySelector('[data-card="files"] [data-card-body]')
+				const row = deck === null ? null : Array.from(deck.querySelectorAll('[data-dsc-file]')).find((node) => node.getAttribute('data-dsc-file') === relativePath)
+				if (row !== null && row !== undefined) {
+					if (typeof row.scrollIntoView === 'function') row.scrollIntoView({ block: 'nearest' })
+					return
+				}
+				if (attempt >= 12) return
+				setTimeout(() => scrollToRowRef.current(relativePath, attempt + 1), 60)
+			}
+			const scrollToRowRef = React.useRef(scrollToRow)
+			scrollToRowRef.current = scrollToRow
+			const revealFileRef = React.useRef(revealFile)
+			revealFileRef.current = revealFile
+
+			// Following a preview: unfold the folders leading to it, then bring the
+			// row into sight without touching the user's selection.
+			React.useEffect(() => {
+				if (stateNow.filesFollow === false) return
+				if (previewPath === undefined) return
+				revealFileRef.current(previewPath)
+			}, [previewPath, workspacePath, activeSessionId, stateNow.filesFollow])
+
+			React.useEffect(() => {
+				if (stateNow.filesFollow === false) return
+				if (previewPath === undefined) return
+				scrollToRowRef.current(previewPath, 4)
+			}, [Object.keys(dirs).join('|'), previewPath, stateNow.filesFollow])
+
+			/** Two listings describe the same folder. */
+			const sameEntries = (left, right) => {
+				if (left.length !== right.length) return false
+				for (let index = 0; index < left.length; index += 1) {
+					const a = left[index]
+					const b = right[index]
+					if (a.name !== b.name || a.type !== b.type || a.size !== b.size) return false
+				}
+				return true
+			}
+
+			const listOne = (path) => {
+				const remote = safeService('remote') || (ctxRef && ctxRef.remote)
+				if (!remote || !remote.workspaceFiles || typeof remote.workspaceFiles.list !== 'function') {
+					return Promise.resolve({ ok: false, error: { message: 'workspaceFiles is unavailable' } })
+				}
+				try {
+					return Promise.resolve(remote.workspaceFiles.list(activeSessionId, path, new AbortController().signal))
+				} catch (error) {
+					return Promise.resolve({ ok: false, error: { message: describe(error) } })
+				}
+			}
+
+			/**
+			 * Re-read every loaded folder without touching the fold state, the
+			 * selection or the scroll position: a file deleted in Finder simply
+			 * disappears, and an expanded folder stays expanded. Folders that no
+			 * longer exist drop out of the tree with their descendants.
+			 */
+			const silentRefresh = () => {
+				if (activeSessionId === undefined || workspacePath === undefined) return Promise.resolve()
+				const current = dirsRef.current
+				const targets = Array.from(new Set([workspacePath, ...Object.keys(current)]))
+				return Promise.all(targets.map((path) => listOne(path).then((result) => ({ path, result })))).then((results) => {
+					// A nested folder that can no longer be read has been removed; the root
+					// keeps its error (a transient failure must not empty the whole tree).
+					const gone = results
+						.filter(({ path, result }) => {
+							if (path === workspacePath) return false
+							if (result && result.ok === true) return false
+							const before = current[path]
+							return before !== undefined && before.status === 'ready'
+						})
+						.map(({ path }) => path)
+					setDirs((previous) => {
+						const next = Object.assign({}, previous)
+						let changed = false
+						for (const { path, result } of results) {
+							if (gone.indexOf(path) !== -1) {
+								delete next[path]
+								changed = true
+								continue
+							}
+							if (!result || result.ok !== true) continue
+							const value = result.value || {}
+							const entries = value.entries || []
+							rememberDir(path, entries, value.truncated === true)
+							const before = previous[path]
+							if (before === undefined || before.status !== 'ready' || !sameEntries(before.entries, entries)) {
+								next[path] = { status: 'ready', entries, truncated: value.truncated === true }
+								changed = true
+							}
+						}
+						return changed ? next : previous
+					})
+					if (gone.length > 0) {
+						const under = (path) => gone.some((entry) => path === entry || path.indexOf(entry + '/') === 0)
+						setExpanded((current) => current.filter((path) => !under(path)))
+						setSelection((current) => current.filter((path) => !under(path)))
+					}
+				})
+			}
+			const silentRefreshRef = React.useRef(silentRefresh)
+			silentRefreshRef.current = silentRefresh
+
+			/**
+			 * Changes come from the Host's own file watch, not from a timer: every loaded
+			 * folder is watched through `workspaceFiles.changes`, and an event only
+			 * re-lists the folder that fired. The slow poll is a fallback for a Host
+			 * without the watch API, and the tab becoming visible refreshes once to catch
+			 * anything missed while hidden.
+			 */
+			const watchedRef = React.useRef(new Map())
+			React.useEffect(() => {
+				if (stateNow.filesCollapsed === true) return undefined
+				if (activeSessionId === undefined || workspacePath === undefined) return undefined
+				const remote = safeService('remote')
+				const canWatch =
+					remote &&
+					typeof remote.$stream === 'function' &&
+					remote.workspaceFiles &&
+					typeof remote.workspaceFiles.changes === 'function'
+				if (!canWatch) {
+					const interval = setInterval(() => {
+						if (typeof document !== 'undefined' && document.visibilityState === 'visible') silentRefreshRef.current()
+					}, 3000)
+					return () => clearInterval(interval)
+				}
+				const wanted = new Set([workspacePath, ...Object.keys(dirsRef.current)])
+				const watched = watchedRef.current
+				for (const [path, entry] of watched) {
+					if (wanted.has(path)) continue
+					entry.controller.abort()
+					try {
+						entry.stream.dispose()
+					} catch {
+						/* already closed */
+					}
+					watched.delete(path)
+				}
+				for (const path of wanted) {
+					if (watched.has(path)) continue
+					const controller = new AbortController()
+					let stream
+					try {
+						stream = remote.$stream({
+							name: 'sidebar-cards: ' + path,
+							open: (lifetime) => remote.workspaceFiles.changes(activeSessionId, path, lifetime),
+							ended: () => new Error('directory watch ended: ' + path)
+						})
+					} catch {
+						continue
+					}
+					watched.set(path, { controller, stream })
+					const pump = async () => {
+						try {
+							for await (const item of stream) {
+								if (controller.signal.aborted) return
+								if (item && typeof item.accept === 'function') item.accept()
+								if (item && item.value && item.value.kind === 'ready') continue
+								silentRefreshRef.current()
+							}
+						} catch {
+							/* the stream ends when the folder disappears or the card closes */
+						}
+					}
+					pump()
+				}
+				return () => {
+					for (const [, entry] of watched) {
+						entry.controller.abort()
+						try {
+							entry.stream.dispose()
+						} catch {
+							/* already closed */
+						}
+					}
+					watched.clear()
+				}
+			}, [stateNow.filesCollapsed, activeSessionId, workspacePath, expanded, Object.keys(dirs).join('|')])
+
+			React.useEffect(() => {
+				if (typeof document === 'undefined') return undefined
+				const onVisible = () => {
+					if (document.visibilityState === 'visible') silentRefreshRef.current()
+				}
+				document.addEventListener('visibilitychange', onVisible)
+				return () => document.removeEventListener('visibilitychange', onVisible)
+			}, [])
 
 			const toggleDir = (path) => {
 				if (expanded.indexOf(path) !== -1) {
@@ -1747,9 +2271,204 @@ function build(require) {
 				try {
 					const sidebarRight = safeService('sidebarRight')
 					if (sidebarRight && typeof sidebarRight.openResource === 'function') sidebarRight.openResource(address)
+					setPreviewPath(relativePath)
+					clickedAtRef.current = Date.now()
+					if (getState().filesFollow !== false) revealFileRef.current(relativePath)
 				} catch (error) {
 					setFailure(describe(error))
 				}
+			}
+
+			const startRename = (relative, name) => {
+				if (workspacePath === undefined) return
+				setMenu(null)
+				setEditing({ relative, name: name, draft: name })
+			}
+
+			const commitRename = () => {
+				const current = editing
+				if (current === null || workspacePath === undefined) return
+				setEditing(null)
+				const trimmed = String(current.draft).trim()
+				if (trimmed === '' || trimmed === current.name) return
+				hostCallRaw('fileRename', { root: workspacePath, path: workspacePath + '/' + current.relative, name: trimmed }).then((result) => {
+					if (result === null || result.ok !== true) {
+						const message = result && result.error && result.error.message ? result.error.message : t('files.renameFailed')
+						setFailure(message)
+						return
+					}
+					const cut = current.relative.lastIndexOf('/')
+					const nextRelative = cut === -1 ? trimmed : current.relative.slice(0, cut) + '/' + trimmed
+					setSelection((selectionNow) => selectionNow.map((entry) => (entry === current.relative ? nextRelative : entry)))
+					setPreviewPath((previewNow) => (previewNow === current.relative ? nextRelative : previewNow))
+					silentRefresh()
+				})
+			}
+
+			const deleteEntry = (relative, isDir, name) => {
+				if (workspacePath === undefined) return
+				setMenu(null)
+				setDialog({
+					title: t('files.delete'),
+					message: tf(isDir ? 'files.deleteFolderConfirm' : 'files.deleteConfirm', {
+						name,
+						bin: platformKind() === 'explorer' ? t('files.binRecycle') : t('files.binTrash')
+					}),
+					confirmOnly: true,
+					danger: true,
+					confirmLabel: t('files.delete'),
+					onSubmit: () => {
+						setDialog(null)
+						hostCallRaw('fileDelete', { root: workspacePath, path: workspacePath + '/' + relative }).then((result) => {
+							if (result === null || result.ok !== true) {
+								const message = result && result.error && result.error.message ? result.error.message : t('files.deleteFailed')
+								setFailure(message)
+								return
+							}
+							const under = (value) => value === relative || value.indexOf(relative + '/') === 0
+							setSelection((current) => current.filter((entry) => !under(entry)))
+							setPreviewPath((current) => (current !== undefined && under(current) ? undefined : current))
+							silentRefresh()
+						})
+					}
+				})
+			}
+
+			const openEntryDefault = (relative) => {
+				if (workspacePath === undefined) return
+				setMenu(null)
+				const remote = safeService('remote')
+				const target = workspacePath + '/' + relative
+				if (!remote || !remote.session || typeof remote.session.openWorkspacePath !== 'function') {
+					setFailure(t('files.noPath'))
+					return
+				}
+				Promise.resolve(remote.session.openWorkspacePath({ path: target }))
+					.then((result) => {
+						if (!result || result.ok !== true) {
+							throw new Error(result && result.error && result.error.message ? result.error.message : 'open failed')
+						}
+					})
+					.catch((error) => setFailure(describe(error)))
+			}
+
+			const openEntryWithApp = (relative, app) => {
+				if (workspacePath === undefined) return
+				setMenu(null)
+				hostCallRaw('openWithApp', { path: workspacePath + '/' + relative, app }).then((result) => {
+					if (result === null || result.ok !== true) {
+						const message = result && result.error && result.error.message ? result.error.message : t('files.openFailed')
+						setFailure(message)
+					}
+				})
+			}
+
+			const createEntry = (dirRelative, kind) => {
+				if (workspacePath === undefined) return
+				setMenu(null)
+				const dir = dirRelative === '' ? workspacePath : workspacePath + '/' + dirRelative
+				const taken = new Set(((dirs[dir] || {}).entries || []).map((entry) => entry.name))
+				let name = kind === 'dir' ? 'untitled' : 'untitled'
+				let suffix = 2
+				while (taken.has(name)) {
+					name = 'untitled-' + suffix
+					suffix += 1
+				}
+				const method = kind === 'dir' ? 'dirCreate' : 'fileCreate'
+				hostCallRaw(method, { root: workspacePath, dir, name }).then((result) => {
+					if (result === null || result.ok !== true) {
+						const message = result && result.error && result.error.message ? result.error.message : t(kind === 'dir' ? 'files.createFolderFailed' : 'files.createFailed')
+						setFailure(message)
+						return
+					}
+					const createdRelative = dirRelative === '' ? name : dirRelative + '/' + name
+					setSelection([createdRelative])
+					setAnchor(createdRelative)
+					if (dirRelative !== '') {
+						// The input lives on a row inside that folder, so it has to be open.
+						setExpanded((current) => (current.indexOf(dir) === -1 ? current.concat([dir]) : current))
+					}
+					silentRefresh()
+					// The new file starts in rename: the name is selected for typing.
+					startRename(createdRelative, name)
+				})
+			}
+
+			const entryMenu = (event, relative, isDir, name) => {
+				if (event && typeof event.preventDefault === 'function') event.preventDefault()
+				const x = event && typeof event.clientX === 'number' ? event.clientX : 0
+				const y = event && typeof event.clientY === 'number' ? event.clientY : 0
+				setNotice(null)
+				const show = (app, editor) => {
+					const openRows = []
+					if (editor !== null) {
+						openRows.push({
+							label: platformKind() === 'explorer' ? t('files.openEditor') : tf('files.openWithApp', { app: editor.name }),
+							iconSrc: editor.icon || undefined,
+							icon: 'openIn',
+							onSelect: () => openEntryWithApp(relative, editor.name)
+						})
+					}
+					openRows.push(
+						app === null
+							? { label: t('files.openDefault'), icon: 'openIn', onSelect: () => openEntryDefault(relative) }
+							: {
+									label: tf('files.openWithApp', { app: app.name }),
+									iconSrc: app.icon || undefined,
+									icon: 'openIn',
+									onSelect: () => openEntryDefault(relative)
+								}
+					)
+					setMenu({
+						x,
+						y,
+						items: [
+							...(isDir
+								? [
+										{ label: t('files.newFile'), icon: 'plus', onSelect: () => createEntry(relative, 'file') },
+										{ label: t('files.newFolder'), icon: 'folder', onSelect: () => createEntry(relative, 'dir') }
+									]
+								: []),
+							...(isDir ? [] : openRows),
+							{ label: t('files.rename'), icon: 'pencil', onSelect: () => startRename(relative, name) },
+							{ label: t('files.delete'), icon: 'trash', danger: true, onSelect: () => deleteEntry(relative, isDir, name) },
+							{ separator: true },
+							{ label: t('files.copyOne'), icon: 'copy', onSelect: () => writeClipboard(workspacePath + '/' + relative) }
+						]
+					})
+				}
+				if (isDir || workspacePath === undefined) {
+					show(null, null)
+					return
+				}
+				// Name the application that will actually open this file, the same way
+				// the card's own options menu names it for the selection.
+				const remote = safeService('remote')
+				if (!remote || !remote.session || typeof remote.session.workspacePathApplications !== 'function') {
+					show(null, null)
+					return
+				}
+				// A code editor beats the browser-like default handler for a source file:
+				// the OS has one "open" action, so the choice has to happen here.
+				const EDITORS = ['cursor', 'visual studio code', 'vscode', 'code', 'zed', 'sublime', 'atom', 'webstorm', 'neovim', 'textedit', 'notepad']
+				Promise.resolve(remote.session.workspacePathApplications({ path: workspacePath + '/' + relative }))
+					.then((result) => {
+						const apps = result && result.ok === true && Array.isArray(result.value) ? result.value : []
+						const chosen = apps.find((entry) => entry && entry.default === true) || apps[0] || null
+						const editor =
+							apps.find((entry) => {
+								if (entry === null || typeof entry !== 'object') return false
+								const name = String(entry.name || '').toLowerCase()
+								return EDITORS.some((hint) => name.indexOf(hint) !== -1)
+							}) || null
+						show(
+							chosen === null ? null : { name: chosen.name, icon: typeof chosen.icon === 'string' ? chosen.icon : null },
+							editor === null || (chosen !== null && editor.id === chosen.id)
+								? null
+								: { name: editor.name, icon: typeof editor.icon === 'string' ? editor.icon : null }
+						)
+					})
+					.catch(() => show(null, null))
 			}
 
 			const writeClipboard = (value) => {
@@ -1982,42 +2701,104 @@ function build(require) {
 					const isDir = entry.type === 'directory'
 					const open = isDir && expanded.indexOf(childPath) !== -1
 					const picked = isDir ? false : selection.indexOf(childRelative) !== -1
+					const renaming = editing !== null && editing.relative === childRelative
 					if (!isDir) visibleOrder.push(childRelative)
 					rows.push(
 						h(
 							'div',
 							{
 								key: childPath,
-								className: 'dsc-row dsc-file-row' + (picked ? ' dsc-selected' : ''),
-								style: { '--dsc-depth': String(depth * 10) + 'px' }
+								className:
+									'dsc-row dsc-file-row' +
+									(picked ? ' dsc-selected' : '') +
+									(!isDir && stateNow.filesFollow !== false && previewPath === childRelative ? ' dsc-previewing' : ''),
+								'data-dsc-file': isDir ? undefined : childRelative,
+								style: { '--dsc-depth': String(depth * 10) + 'px' },
+								onContextMenu: (event) => entryMenu(event, childRelative, isDir, entry.name)
 							},
-							h(
-								'button',
-								{
-									type: 'button',
-									className: 'dsc-rowmain',
+							renaming
+								? h(
+										'div',
+										{ className: 'dsc-rowmain dsc-renaming-main' },
+										isDir
+											? h('span', { className: 'dsc-caret' + (open ? ' dsc-caret-open' : '') }, h(Icon, { name: 'chevron', size: 11 }))
+											: h('span', { className: 'dsc-filepad' }),
+										h(
+											'span',
+											{ className: 'dsc-folder' + (isDir ? ' dsc-dir' : '') },
+											isDir
+												? h(Icon, { name: open ? 'folderOpen' : 'folder', size: 13 })
+												: h(FileGlyph, { name: entry.name, size: 13 })
+										),
+										h('input', {
+											className: 'dsc-rename-input',
+											value: editing.draft,
+											spellCheck: false,
+											autoFocus: true,
+											ref: (element) => {
+												if (element !== null && element.dataset.armed !== '1') {
+													element.dataset.armed = '1'
+													requestAnimationFrame(() => {
+														if (typeof element.focus === 'function') element.focus()
+														if (typeof element.select === 'function') element.select()
+													})
+												}
+											},
+											onChange: (event) => setEditing({ relative: editing.relative, name: editing.name, draft: event.target.value }),
+											onClick: (event) => event.stopPropagation(),
+											onKeyDown: (event) => {
+												if (event.key === 'Enter') {
+													event.preventDefault()
+													commitRename()
+												} else if (event.key === 'Escape') {
+													event.preventDefault()
+													setEditing(null)
+												}
+											},
+											onBlur: () => commitRename()
+										})
+									)
+								: h(
+										'button',
+										{
+											type: 'button',
+											className: 'dsc-rowmain',
+											onClick: (event) => {
+												if (isDir) {
+													toggleDir(childPath)
+													return
+												}
+												selectFile(event, childRelative, visibleOrder)
+												// A plain click selects and opens; a modifier click only
+												// adjusts the selection.
+												if (!event.metaKey && !event.ctrlKey && !event.shiftKey) openFile(childRelative)
+											}
+										},
+										isDir
+											? h('span', { className: 'dsc-caret' + (open ? ' dsc-caret-open' : '') }, h(Icon, { name: 'chevron', size: 11 }))
+											: h('span', { className: 'dsc-filepad' }),
+										h(
+											'span',
+											{ className: 'dsc-folder' + (isDir ? ' dsc-dir' : '') },
+											isDir
+												? h(Icon, { name: open ? 'folderOpen' : 'folder', size: 13 })
+												: h(FileGlyph, { name: entry.name, size: 13 })
+										),
+										h('span', { className: 'dsc-rowlabel' }, entry.name)
+									),
+							renaming
+								? null
+								: h(
+								'span',
+								{ className: 'dsc-rowacts' },
+								h(IconButton, {
+									name: 'more',
+									label: t('files.entryOptions'),
 									onClick: (event) => {
-										if (isDir) {
-											toggleDir(childPath)
-											return
-										}
-										selectFile(event, childRelative, visibleOrder)
-										// A plain click selects and opens; a modifier click only
-										// adjusts the selection.
-										if (!event.metaKey && !event.ctrlKey && !event.shiftKey) openFile(childRelative)
+										const rect = event.currentTarget.getBoundingClientRect()
+										entryMenu({ clientX: rect.left, clientY: rect.bottom + 2, preventDefault() {} }, childRelative, isDir, entry.name)
 									}
-								},
-								isDir
-									? h('span', { className: 'dsc-caret' + (open ? ' dsc-caret-open' : '') }, h(Icon, { name: 'chevron', size: 11 }))
-									: h('span', { className: 'dsc-filepad' }),
-								h(
-									'span',
-									{ className: 'dsc-folder' + (isDir ? ' dsc-dir' : '') },
-									isDir
-										? h(Icon, { name: open ? 'folderOpen' : 'folder', size: 13 })
-										: h(FileGlyph, { name: entry.name, size: 13 })
-								),
-								h('span', { className: 'dsc-rowlabel' }, entry.name)
+								})
 							)
 						)
 					)
@@ -2037,7 +2818,7 @@ function build(require) {
 				{
 					'data-card': 'files',
 					className: 'dsc-card dsc-filescard',
-					style: open && typeof props.size === 'number' ? { height: String(props.size) + 'px' } : undefined
+					style: open ? props.style : undefined
 				},
 				h(
 					CardHeader,
@@ -2047,7 +2828,6 @@ function build(require) {
 						count: rootReady ? dirs[workspacePath].entries.length : undefined,
 						onToggle: () => setState({ filesCollapsed: open })
 					},
-					h(IconButton, { name: 'copy', label: t('files.copyFile'), onClick: () => copySelection() }),
 					h(IconButton, {
 						name: 'more',
 						label: t('files.options'),
@@ -2073,6 +2853,14 @@ function build(require) {
 											]),
 									{ separator: true },
 									{
+										label: t('files.follow'),
+										trailing: stateNow.filesFollow === false ? '' : '✓',
+										onSelect: () => setState({ filesFollow: stateNow.filesFollow === false })
+									},
+									{ separator: true },
+									{ label: t('files.newFile'), icon: 'plus', onSelect: () => createEntry('', 'file') },
+									{ label: t('files.newFolder'), icon: 'folder', onSelect: () => createEntry('', 'dir') },
+									{
 										label: t('files.copyFiles'),
 										icon: 'copy',
 										trailing: selection.length > 0 ? String(selection.length) : '',
@@ -2086,7 +2874,7 @@ function build(require) {
 							})
 						}
 					}),
-					h(IconButton, { name: 'reload', label: t('files.reload'), onClick: () => setTick((value) => value + 1) })
+					h(IconButton, { name: 'reload', label: t('files.reload'), onClick: () => silentRefresh() })
 				),
 				open
 					? h(
@@ -2102,7 +2890,22 @@ function build(require) {
 							notice !== null ? h('div', { className: 'dsc-hintline' }, notice) : null
 						)
 					: null,
-				menu ? h(Popover, { x: menu.x, y: menu.y, items: menu.items, onClose: () => setMenu(null) }) : null
+				menu ? h(Popover, { x: menu.x, y: menu.y, items: menu.items, onClose: () => setMenu(null) }) : null,
+				dialog
+					? h(Dialog, {
+							title: dialog.title,
+							placeholder: dialog.placeholder,
+							initialValue: dialog.initialValue,
+							message: dialog.message,
+							confirmOnly: dialog.confirmOnly,
+							danger: dialog.danger,
+							confirmLabel: dialog.confirmLabel,
+							options: dialog.options,
+							suggestions: dialog.suggestions,
+							onCancel: () => setDialog(null),
+							onSubmit: dialog.onSubmit
+						})
+					: null
 			)
 		}
 
@@ -2162,7 +2965,7 @@ function build(require) {
 				const byId = sSnap.byId || {}
 				for (const id of workspace.sessionIds || []) {
 					const summary = byId[id]
-					if (summary === undefined) continue
+					if (summary === undefined || summary.blank === true) continue
 					const at = timeOf(summary.updatedAt)
 					if (at > latest) latest = at
 				}
@@ -2239,14 +3042,20 @@ function build(require) {
 				setState({ visible })
 			}
 
-			const newCategory = () => {
+			const addCategory = (name, afterCreate) => {
+				const id = idOf('cat_')
+				setState({ categories: categories.concat([{ id, name, collapsed: false }]) })
+				if (typeof afterCreate === 'function') afterCreate(id)
+			}
+
+			const newCategory = (afterCreate) => {
 				setDialog({
 					title: t('category.new'),
 					placeholder: t('category.namePlaceholder'),
 					onSubmit: (name) => {
 						setDialog(null)
 						if (name === '') return
-						setState({ categories: categories.concat([{ id: idOf('cat_'), name, collapsed: false }]) })
+						addCategory(name, afterCreate)
 					}
 				})
 			}
@@ -2335,16 +3144,36 @@ function build(require) {
 					{ separator: true }
 				]
 				if (categories.length > 0) {
-					items.push({ header: true, label: t('workspace.moveTo') })
-					for (const category of categories) {
-						items.push({
-							label: (stateNow.assign[workspace.workspaceId] === category.id ? '✓ ' : '') + (category.name || t('category.untitled')),
-							onSelect: () => assignWorkspace(workspace.workspaceId, category.id)
-						})
-					}
-					if (stateNow.assign[workspace.workspaceId] !== undefined) {
-						items.push({ label: t('workspace.moveOut'), onSelect: () => assignWorkspace(workspace.workspaceId, UNASSIGNED) })
-					}
+					// Dragging already covers the common case; the menu opens a small
+					// picker instead of listing every category inline.
+					items.push({
+						label: t('workspace.moveTo'),
+						icon: 'layers',
+						onSelect: () => {
+							setMenu(null)
+							const current = stateNow.assign[workspace.workspaceId]
+							const suggestions = categories.map((category) => ({
+								label: category.name || t('category.untitled'),
+								value: category.id
+							}))
+							if (current !== undefined) suggestions.push({ label: t('workspace.moveOut'), value: UNASSIGNED })
+							const currentCategory = categories.find((category) => category.id === current)
+							setDialog({
+								title: t('workspace.moveTo'),
+								placeholder: t('workspace.moveToPlaceholder'),
+								initialValue: currentCategory === undefined ? '' : currentCategory.name || '',
+								suggestions,
+								onSubmit: ({ value: picked, text }) => {
+									setDialog(null)
+									if (picked !== undefined) {
+										assignWorkspace(workspace.workspaceId, picked)
+										return
+									}
+									if (text) addCategory(text, (id) => assignWorkspace(workspace.workspaceId, id))
+								}
+							})
+						}
+					})
 					items.push({ separator: true })
 				}
 				items.push({
@@ -2469,6 +3298,8 @@ function build(require) {
 						statusDot ? (StateDot ? h(StateDot, { state: statusDot }) : h('span', { className: 'dsc-dot dsc-dot-' + statusDot })) : null,
 						h('span', { className: 'dsc-rowlabel' }, session.displayTitle || session.title || t('session.untitled'))
 					),
+					// Last activity, the same fact the shipped browser shows on its rows.
+					h('span', { className: 'dsc-rowtime' }, relativeTime(session.updatedAt)),
 					h(
 						'span',
 						{ className: 'dsc-rowacts' },
@@ -2523,9 +3354,6 @@ function build(require) {
 							h('span', { className: 'dsc-folder' }, h(Icon, { name: expanded ? 'folderOpen' : 'folder', size: 13 })),
 							h('span', { className: 'dsc-rowlabel dsc-strong' }, workspaceLabel(workspace))
 						),
-						h(CountBadge, {
-							count: lower !== '' ? (sessionCache.get(workspace.workspaceId) || []).length : (workspace.sessionIds || []).length
-						}),
 						h(
 							'span',
 							{ className: 'dsc-rowacts' },
@@ -2605,9 +3433,13 @@ function build(require) {
 								{ className: 'dsc-caret' + (category.collapsed && !(lower !== '' && expandHits) ? '' : ' dsc-caret-open') },
 								h(Icon, { name: 'chevron', size: 12 })
 							),
-							h('span', { className: 'dsc-rowlabel dsc-catlabel' }, category.name || t('category.untitled'))
+							h(
+								'span',
+								{ className: 'dsc-rowlabel dsc-catlabel' },
+								category.name || t('category.untitled'),
+								h(CountBadge, { count: (buckets.get(category.id) || []).length })
+							)
 						),
-						h(CountBadge, { count: (buckets.get(category.id) || []).length }),
 						h(
 							'span',
 							{ className: 'dsc-rowacts' },
@@ -2674,7 +3506,7 @@ function build(require) {
 				{
 					'data-card': 'workspace',
 					className: 'dsc-card dsc-wscard' + (open ? '' : ' dsc-wscard-collapsed'),
-					style: open && typeof props.size === 'number' ? { height: String(props.size) + 'px' } : undefined
+					style: open ? props.style : undefined
 				},
 				h(
 					CardHeader,
@@ -2781,7 +3613,7 @@ function build(require) {
 				open
 					? h(
 							'div',
-							{ className: 'dsc-cardbody' },
+							{ className: 'dsc-cardbody', 'data-card-body': true },
 							h(
 								'div',
 								{ className: 'dsc-search' },
@@ -2857,6 +3689,8 @@ function build(require) {
 							confirmOnly: dialog.confirmOnly,
 							danger: dialog.danger,
 							confirmLabel: dialog.confirmLabel,
+							options: dialog.options,
+							suggestions: dialog.suggestions,
 							onCancel: () => setDialog(null),
 							onSubmit: dialog.onSubmit
 						})
@@ -2866,14 +3700,32 @@ function build(require) {
 
 		/* ------------------------------------------------------------- derive */
 
+		/**
+		 * The one blank Session the shipped browser lists: the main view's own Session
+		 * while it still has no turn. Every other blank Session stays out of the tree —
+		 * the shell creates and reuses them, but never shows them.
+		 */
+		function visibleBlankSessionId(sSnap) {
+			const byId = sSnap.byId || {}
+			for (const id of sSnap.ids || []) {
+				const summary = byId[id]
+				if (summary && summary.retainedBy && summary.retainedBy.mainView > 0) {
+					return summary.blank === true ? id : undefined
+				}
+			}
+			return undefined
+		}
+
 		function sessionsOf(workspace, wsSnap, sSnap, needle, archivedMode) {
 			const archived = new Set(wsSnap.archivedSessionIds || [])
 			const pinned = new Set(wsSnap.pinnedSessionIds || [])
 			const byId = sSnap.byId || {}
+			const blankId = visibleBlankSessionId(sSnap)
 			const rows = []
 			for (const id of workspace.sessionIds || []) {
 				const summary = byId[id]
 				if (summary === undefined) continue
+				if (summary.blank === true && id !== blankId) continue
 				const isArchived = archived.has(id)
 				if (archivedMode === 'default' && isArchived) continue
 				if (archivedMode === 'only' && !isArchived) continue
@@ -2891,7 +3743,7 @@ function build(require) {
 		}
 
 		function matchesSession(summary, needle) {
-			const haystack = [summary.displayTitle, summary.title, summary.cwd, summary.id]
+			const haystack = [summary.displayTitle, summary.title]
 				.filter((value) => typeof value === 'string')
 				.join('\u0000')
 				.toLowerCase()
@@ -2899,7 +3751,9 @@ function build(require) {
 		}
 
 		function matchesWorkspace(workspace, needle) {
-			const haystack = [workspace.title, workspace.path, workspace.workspaceId]
+			// Title and folder name only: the full path shares a long common prefix, so
+			// matching it would make every workspace match any word of that prefix.
+			const haystack = [workspace.title, baseName(workspace.path), workspace.workspaceId]
 				.filter((value) => typeof value === 'string')
 				.join('\u0000')
 				.toLowerCase()
@@ -2916,13 +3770,96 @@ function build(require) {
 			}
 		}
 
+		/**
+		 * The shell collapses the sidebar into an icon rail by adding a `collapsed`
+		 * class to its root. Detection reads the document (not our own element, which
+		 * unmounts while the rail is shown) so it keeps working on every cycle.
+		 */
+		function readSidebarRail() {
+			if (typeof document === 'undefined' || typeof document.querySelectorAll !== 'function') return false
+			// Anchor on the shell's data attribute first: it survives the hashed class
+			// names. The class-name scan stays as a fallback for other builds.
+			const port = document.querySelector('[data-sidebar-scrollport]')
+			if (port !== null) {
+				let node = port
+				while (node !== null && node !== document.body) {
+					if (node.getAttribute !== undefined && node.getAttribute('data-sidebar-scrollport') !== null) {
+						/* keep walking: the collapsed class sits on an ancestor */
+					}
+					const name = String(node.className === undefined ? '' : node.className)
+					if (name.indexOf('collapsed') !== -1) return true
+					node = node.parentElement
+				}
+			}
+			for (const node of document.querySelectorAll('[class*="_root"]')) {
+				const name = String(node.className === undefined ? '' : node.className)
+				if (name.indexOf('collapsed') !== -1) return true
+			}
+			return false
+		}
+
+		function useSidebarRail() {
+			const [rail, setRail] = React.useState(readSidebarRail)
+			React.useEffect(() => {
+				const read = () => setRail(readSidebarRail())
+				read()
+				const observer = typeof MutationObserver === 'function' ? new MutationObserver(read) : null
+				if (observer !== null) observer.observe(document.documentElement, { attributes: true, subtree: true, attributeFilter: ['class'] })
+				window.addEventListener('resize', read)
+				return () => {
+					if (observer !== null) observer.disconnect()
+					window.removeEventListener('resize', read)
+				}
+			}, [])
+			return rail
+		}
+
 		/* ---------------------------------------------------------- layout */
 
+		/**
+		 * One card failing must not take the column down: React unmounts the whole
+		 * subtree on a render error, which used to leave an empty sidebar. The
+		 * boundary keeps the other cards and prints the reason in place.
+		 */
+		class CardBoundary extends React.Component {
+			constructor(props) {
+				super(props)
+				this.state = { error: null }
+			}
+
+			static getDerivedStateFromError(error) {
+				return { error: error }
+			}
+
+			componentDidCatch(error) {
+				try {
+					console.error('[dsh-sidebar-cards] card failed', error)
+				} catch {
+					/* console may be unavailable */
+				}
+			}
+
+			render() {
+				if (this.state.error !== null) {
+					const message = this.state.error && this.state.error.message ? this.state.error.message : String(this.state.error)
+					return h('div', { className: 'dsc-empty dsc-empty-block' }, 'Card failed: ' + message)
+				}
+				return this.props.children
+			}
+		}
+
 		const CARD_ORDER = ['workspaces', 'plugins', 'files']
-		const CARD_MIN = { workspaces: 120, plugins: 72, files: 96 }
-		const CARD_HEADER_PX = 28
+		// The workspace floor keeps the title row, the filter and a few rows visible;
+		// it matches the old content-based minimum, so dragging cannot shrink the
+		// list further than it used to.
+		const CARD_MIN = { workspaces: 200, plugins: 72, files: 96 }
 		const SPLITTER_PX = 8
 		const MAX_EXPAND_PX = 200
+
+		/** Root behind the column's own boundary, so a crash shows text, not nothing. */
+		function RootShell(props) {
+			return h(CardBoundary, null, h(Root, props))
+		}
 
 		function Root(props) {
 			const stateNow = useStateTick()
@@ -2932,23 +3869,76 @@ function build(require) {
 					? props.usePanelInfo((info) => (info ? info.activePanelId : undefined))
 					: undefined
 			const statuses = typeof props.useSessionStatus === 'function' ? props.useSessionStatus((map) => map) : undefined
+			const rail = useSidebarRail()
 
 			React.useEffect(() => {
 				const root = document.documentElement
-				if (stateNow.mode === 'cards' && wide) root.classList.add(HTML_CLASS)
+				if (stateNow.mode === 'cards' && wide && !rail) root.classList.add(HTML_CLASS)
 				else root.classList.remove(HTML_CLASS)
 				return () => root.classList.remove(HTML_CLASS)
-			}, [stateNow.mode, wide])
+			}, [stateNow.mode, wide, rail])
 
 			const rootRef = React.useRef(null)
+			// How tall Plugins and Files need to be to show their rows: their automatic
+			// height (capped), and the floor a drag can shrink them to.
+			const [contentMins, setContentMins] = React.useState({ plugins: CARD_MIN.plugins, files: CARD_MIN.files })
+			React.useEffect(() => {
+				const root = rootRef.current
+				if (root === null) return
+				const next = Object.assign({}, contentMins)
+				let changed = false
+				for (const key of ['plugins', 'files']) {
+					const body = root.querySelector('[data-card="' + key + '"] [data-card-body]')
+					let content = 0
+					if (body !== null) {
+						for (const child of Array.from(body.children)) content += child.getBoundingClientRect().height
+						content += 4
+					}
+					const wanted = Math.max(CARD_MIN[key], Math.min(MAX_EXPAND_PX, 28 + content))
+					if (Math.abs(wanted - contentMins[key]) > 1) {
+						next[key] = wanted
+						changed = true
+					}
+				}
+				if (changed) setContentMins(next)
+			})
+			const floorOf = (key) => (key === 'workspaces' ? CARD_MIN.workspaces : Math.max(CARD_MIN[key], contentMins[key] || 0))
+			// The column lives inside the sidebar's scroll area. `height: 100%` does
+			// not always resolve there, so the column is given the area's height until
+			// the area can size it: that keeps the flexible Workspaces card full and
+			// the column inside the viewport.
+			// rc.5 wraps the sidebar in a scroll area whose rows are max-content, so our
+			// column is handed the area's height explicitly: without it, flex cannot
+			// resolve and the cards shrink to their content.
 			const [columnHeight, setColumnHeight] = React.useState(0)
 			React.useEffect(() => {
 				const element = rootRef.current
 				if (element === null) return undefined
-				const measure = () => setColumnHeight(element.clientHeight)
+				const viewport = () => (typeof window !== 'undefined' && window.innerHeight > 0 ? window.innerHeight : 0)
+				const measure = () => {
+					const limit = viewport()
+					const top = Math.max(0, element.getBoundingClientRect().top)
+					const room = limit > 0 ? Math.max(160, limit - top) : 0
+					const candidates = []
+					let node = element.parentElement
+					while (node !== null && node !== document.body) {
+						const height = node.clientHeight
+						if (height > 200 && (room === 0 || height <= room + 1)) candidates.push(height)
+						node = node.parentElement
+					}
+					// Take the largest wrapper that still fits the room: an inner wrapper may
+					// have been sized to earlier content, while the scroll area itself is the
+					// box the column must fill.
+					const height = candidates.length > 0 ? Math.max.apply(null, candidates) : room > 0 ? room : element.clientHeight
+					setColumnHeight(Math.max(160, height))
+				}
 				measure()
 				const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(measure) : null
-				if (observer !== null) observer.observe(element)
+				if (observer !== null) {
+					observer.observe(element)
+					if (element.parentElement !== null) observer.observe(element.parentElement)
+					if (typeof document !== 'undefined' && document.body !== null) observer.observe(document.body)
+				}
 				window.addEventListener('resize', measure)
 				return () => {
 					if (observer !== null) observer.disconnect()
@@ -2956,164 +3946,78 @@ function build(require) {
 				}
 			}, [])
 
-			// What each expanded card needs to show its rows: measured after every
-			// render, capped at 200px. This is a FLOOR, never a target.
-			const [contentMins, setContentMins] = React.useState({
-				workspaces: CARD_MIN.workspaces,
-				plugins: CARD_MIN.plugins,
-				files: CARD_MIN.files
-			})
-			React.useEffect(() => {
-				const root = rootRef.current
-				if (root === null) return
-				const next = Object.assign({}, contentMins)
-				let changed = false
-				for (const key of CARD_ORDER) {
-					const body = root.querySelector('[data-card="' + key + '"] [data-card-body]')
-					// Sum the children instead of reading scrollHeight: a card dragged
-					// taller than its content reports scrollHeight = clientHeight, which
-					// would ratchet the floor up to the cap and stop the card shrinking.
-					let content = 0
-					if (body !== null) {
-						for (const child of Array.from(body.children)) content += child.getBoundingClientRect().height
-						content += 4
-					}
-					const wanted =
-						body === null ? CARD_MIN[key] : Math.max(CARD_MIN[key], Math.min(MAX_EXPAND_PX, CARD_HEADER_PX + content))
-					if (Math.abs(wanted - (contentMins[key] || 0)) > 1) {
-						next[key] = wanted
-						changed = true
-					}
-				}
-				if (changed) setContentMins(next)
-			})
-
-			const floorOf = (key) => Math.max(CARD_MIN[key], contentMins[key] === undefined ? CARD_MIN[key] : contentMins[key])
-
 			const collapsed = {
 				workspaces: stateNow.workspaceCollapsed === true,
 				plugins: stateNow.pluginCollapsed === true,
 				files: stateNow.filesCollapsed === true
 			}
-			const expanded = CARD_ORDER.filter((key) => !collapsed[key])
 			const splitterShown = (index) => !(collapsed[CARD_ORDER[index]] && collapsed[CARD_ORDER[index + 1]])
-			const splitters = CARD_ORDER.slice(0, 2).filter((_key, index) => splitterShown(index)).length
-			const collapsedCount = CARD_ORDER.length - expanded.length
-			const measured = columnHeight > 0
-			const available = Math.max(0, columnHeight - 4 - collapsedCount * CARD_HEADER_PX - splitters * SPLITTER_PX)
 
-			/**
-			 * Heights come from the user's own numbers (`panelPins`) over the measured
-			 * floors. A card with no number is "automatic": the Workspaces card takes
-			 * the rest of the column, the others take exactly their floor. Nothing is
-			 * normalized, so a panel the user sized stays that size.
-			 */
-			const sizes = {}
-			if (measured) {
-				let used = 0
-				for (const key of expanded) {
-					const stored = stateNow.panelPins[key]
-					if (typeof stored === 'number' && stored > 0) {
-						sizes[key] = Math.max(floorOf(key), Math.round(stored))
-						used += sizes[key]
-					}
-				}
-				for (const key of expanded) {
-					if (sizes[key] !== undefined) continue
-					if (key === 'workspaces') continue
-					sizes[key] = floorOf(key)
-					used += sizes[key]
-				}
-				if (expanded.indexOf('workspaces') !== -1 && sizes.workspaces === undefined) {
-					sizes.workspaces = Math.max(floorOf('workspaces'), available - used)
-					used += sizes.workspaces
-				}
-				// Spare height goes to the LAST expanded card that the user has not
-				// pinned, so the column never ends in dead space and that card can grow
-				// all the way down. A pinned layout keeps the user's numbers as-is.
-				let spare = available - used
-				if (spare > 0.5) {
-					// Prefer the last card the user has not pinned; if every card is
-					// pinned, the last one still takes the remainder, so the column can
-					// never end in locked empty space.
-					let target
-					for (let index = expanded.length - 1; index >= 0; index -= 1) {
-						const key = expanded[index]
-						const pinned = typeof stateNow.panelPins[key] === 'number' && stateNow.panelPins[key] > 0
-						if (!pinned) {
-							target = key
-							break
-						}
-					}
-					if (target === undefined && expanded.length > 0) target = expanded[expanded.length - 1]
-					if (target !== undefined) {
-						sizes[target] = (sizes[target] === undefined ? floorOf(target) : sizes[target]) + spare
-						spare = 0
-					}
-				}
-				// Too much demanded for this column: trim the largest first.
-				let excess = used - available
-				if (excess > 0.5) {
-					for (let pass = 0; pass < 6 && excess > 0.5; pass += 1) {
-						const order = CARD_ORDER.filter((key) => sizes[key] !== undefined).sort((left, right) => sizes[right] - sizes[left])
-						let progressed = false
-						for (const key of order) {
-							const room = sizes[key] - CARD_MIN[key]
-							if (room <= 0.5) continue
-							const cut = Math.min(room, excess)
-							sizes[key] -= cut
-							excess -= cut
-							progressed = true
-							if (excess <= 0.5) break
-						}
-						if (!progressed) break
-					}
-				}
-			}
-			const sizesRef = React.useRef(sizes)
-			sizesRef.current = sizes
+			const pins = stateNow.panelPins || {}
+			const pinOf = (key) => (typeof pins[key] === 'number' && pins[key] > 0 ? Math.round(pins[key]) : undefined)
 
-			const cardHeight = (key) => (collapsed[key] || !measured || sizes[key] === undefined ? undefined : sizes[key])
-
-			const setOne = (key, value) => {
+			const setPin = (key, value) => {
 				const next = Object.assign({}, getState().panelPins)
-				next[key] = value
+				next[key] = value === undefined ? null : Math.round(value)
 				setState({ panelPins: next })
+			}
+
+			const measureCard = (key) => {
+				const root = rootRef.current
+				if (root === null) return 0
+				const card = root.querySelector('[data-card="' + key + '"]')
+				return card === null ? 0 : card.getBoundingClientRect().height
+			}
+			const measureColumn = () => {
+				const root = rootRef.current
+				return root === null ? 0 : root.getBoundingClientRect().height
 			}
 
 			const dragStartRef = React.useRef(null)
 
-			/** Move the divider at `index` by `delta`: the two cards share the change. */
+			/**
+			 * Resizing keeps the Workspaces card flexible: the dragged pair changes the
+			 * fixed heights of Plugins/Files inside the column, and the workspace list
+			 * absorbs the difference. The budget stops at the workspace floor, so a drag
+			 * can never push the column past its own height.
+			 */
 			const dragSplitter = (index, delta) => {
 				const above = CARD_ORDER[index]
 				const below = CARD_ORDER[index + 1]
 				const aboveOpen = !collapsed[above]
 				const belowOpen = !collapsed[below]
 				if (!aboveOpen && !belowOpen) return
-				// Drag from the sizes captured when the gesture started: pointer moves
-				// arrive faster than React re-renders, and a per-move delta would be
-				// measured against a stale height.
 				if (dragStartRef.current === null || dragStartRef.current.index !== index) {
-					dragStartRef.current = { index, sizes: Object.assign({}, sizesRef.current) }
+					dragStartRef.current = {
+						index,
+						above: measureCard(above),
+						below: measureCard(below),
+						files: measureCard('files'),
+						column: measureColumn()
+					}
 				}
-				const current = dragStartRef.current.sizes
-				const aboveNow = current[above] || 0
-				const belowNow = current[below] || 0
+				const start = dragStartRef.current
+				const workspaceOpen = !collapsed.workspaces
+				const column = start.column > 0 ? start.column : 800
+				const othersMax = Math.max(floorOf('plugins') + floorOf('files'), column - (workspaceOpen ? CARD_MIN.workspaces : 0) - 20)
 				const next = Object.assign({}, getState().panelPins)
-				if (aboveOpen && belowOpen) {
-					const total = aboveNow + belowNow
-					const top = Math.min(total - floorOf(below), Math.max(floorOf(above), aboveNow + delta))
-					if (Math.abs(top - aboveNow) < 0.5) return
-					next[above] = Math.round(top)
-					next[below] = Math.round(total - top)
-				} else if (aboveOpen) {
-					const top = Math.max(floorOf(above), aboveNow + delta)
-					if (Math.abs(top - aboveNow) < 0.5) return
-					next[above] = Math.round(top)
+				if (index === 0) {
+					// Workspaces stays flexible; the divider moves by resizing Plugins.
+					const budget = othersMax - measureCard('files')
+					const plugins = Math.max(floorOf('plugins'), Math.min(start.below - delta, budget))
+					if (Math.abs(plugins - start.below) < 0.5) return
+					next.workspaces = null
+					next.plugins = Math.round(plugins)
 				} else {
-					const bottom = Math.max(floorOf(below), belowNow - delta)
-					if (Math.abs(bottom - belowNow) < 0.5) return
-					next[below] = Math.round(bottom)
+					// Dragging this divider changes the Files card only: its top edge is the
+					// line being dragged, while Plugins keeps its size and simply moves with
+					// it. Growing takes the space from the flexible Workspaces card.
+					const pluginHeight = start.above > 0 ? start.above : floorOf('plugins')
+					const budget = othersMax - pluginHeight
+					const files = Math.max(floorOf('files'), Math.min(start.below - delta, budget))
+					if (Math.abs(files - start.below) < 0.5) return
+					next.plugins = Math.round(pluginHeight)
+					next.files = Math.round(files)
 				}
 				setState({ panelPins: next })
 			}
@@ -3121,16 +4025,92 @@ function build(require) {
 			/** Double click on a divider: every card goes back to automatic. */
 			const resetSizes = () => setState({ panelPins: { workspaces: null, plugins: null, files: null } })
 
+			const cardStyle = (key) => {
+				const pin = pinOf(key)
+				if (collapsed[key]) return undefined
+				if (key === 'workspaces') {
+					// Zero basis: the card takes exactly the leftover height. With an `auto`
+					// basis a long list would keep its content height and push the lower
+					// cards out of the column.
+					const floor = pin === undefined ? CARD_MIN.workspaces : Math.max(CARD_MIN.workspaces, pin)
+					return { flex: '1 1 0%', minHeight: String(floor) + 'px' }
+				}
+				const height = pin === undefined ? floorOf(key) : Math.max(floorOf(key), pin)
+				return { flex: '0 0 auto', height: String(height) + 'px' }
+			}
+
+			if (rail) {
+				// Collapsed sidebar: one icon for the whole plugin. A click expands the
+				// sidebar again; the cards themselves need the full width.
+				if (stateNow.mode !== 'cards') return null
+				return h(
+					'div',
+					{ className: 'dsc-rail' },
+					h(
+						'button',
+						{
+							type: 'button',
+							className: 'dsc-railbtn',
+							title: t('mode.title'),
+							'aria-label': t('mode.title'),
+							onClick: () => {
+								// Expand through the shell's own service; the exposed button is not
+								// always rendered (the opener belongs to the desktop header).
+								let expanded = false
+								try {
+									const layout = safeService('layout')
+									if (layout !== null && layout !== undefined && typeof layout.toggleSidebar === 'function') {
+										layout.toggleSidebar()
+										expanded = true
+									}
+								} catch {
+									expanded = false
+								}
+								if (expanded) return
+								try {
+									const opener = document.querySelector('[data-sidebar-opener]')
+									if (opener !== null && typeof opener.click === 'function') opener.click()
+									else {
+										const toggle = document.querySelector('[data-sidebar-toggle]')
+										if (toggle !== null && typeof toggle.click === 'function') toggle.click()
+									}
+								} catch {
+									/* nothing else to try */
+								}
+							}
+						},
+						// The plugin's own icon (icon.svg), inlined: the asset route only
+						// serves bundles that declare exported assets, which this package does
+						// not. Same geometry, drawn with plain rects.
+						h(
+							'svg',
+							{ className: 'dsc-railicon', viewBox: '0 0 64 64', width: 18, height: 18, 'aria-hidden': 'true' },
+							h('rect', { x: 4, y: 6, width: 56, height: 52, rx: 12, fill: '#1f2430' }),
+							h('rect', { x: 12, y: 14, width: 18, height: 12, rx: 4, fill: '#4f8cff' }),
+							h('rect', { x: 12, y: 30, width: 18, height: 20, rx: 4, fill: '#8fb8ff' }),
+							h('rect', { x: 34, y: 14, width: 18, height: 8, rx: 4, fill: '#5b6478' }),
+							h('rect', { x: 34, y: 26, width: 18, height: 8, rx: 4, fill: '#5b6478' }),
+							h('rect', { x: 34, y: 38, width: 18, height: 12, rx: 4, fill: '#333a4a' })
+						)
+					)
+				)
+			}
+
 			const cards = h(
 				'div',
-				{ className: 'dsc-root', 'data-sidebar-cards': 'cards', ref: rootRef },
-				h(WorkspaceCard, {
+				{
+					className: 'dsc-root',
+					'data-sidebar-cards': 'cards',
+					ref: rootRef,
+					style: columnHeight > 0 ? { height: String(columnHeight) + 'px' } : undefined
+				},
+				h(CardBoundary, null, h(WorkspaceCard, {
 					workspacesStore: props.workspacesStore,
 					sessionsStore: props.sessionsStore,
 					statuses,
 					actions: props.actions,
-					size: cardHeight('workspaces')
-				}),
+					style: cardStyle('workspaces')
+				})),
 				h(Splitter, {
 					hidden: !splitterShown(0),
 					onStart: () => {
@@ -3142,11 +4122,11 @@ function build(require) {
 					},
 					onReset: resetSizes
 				}),
-				h(PluginCard, {
+				h(CardBoundary, null, h(PluginCard, {
 					pluginEntriesStore: props.pluginEntriesStore,
 					activePanelId,
-					size: cardHeight('plugins')
-				}),
+					style: cardStyle('plugins')
+				})),
 				h(Splitter, {
 					hidden: !splitterShown(1),
 					onStart: () => {
@@ -3158,11 +4138,11 @@ function build(require) {
 					},
 					onReset: resetSizes
 				}),
-				h(FilesCard, {
+				h(CardBoundary, null, h(FilesCard, {
 					workspacesStore: props.workspacesStore,
 					sessionsStore: props.sessionsStore,
-					size: cardHeight('files')
-				})
+					style: cardStyle('files')
+				}))
 			)
 			return cards
 		}
@@ -3195,10 +4175,14 @@ function build(require) {
 		}
 
 		function readSlotEntries(slot) {
-			const slots = ctxRef && ctxRef.slots
-			if (!slots || typeof slots.entriesOfSlot !== 'function') return []
+			// Cordis throws when a service is read from an inactive context (the plugin
+			// was disposed while a boot timer was still pending), so the whole read is
+			// guarded, including the service lookup itself.
+			let slots
 			let raw = []
 			try {
+				slots = ctxRef && ctxRef.slots
+				if (!slots || typeof slots.entriesOfSlot !== 'function') return []
 				raw = slots.entriesOfSlot(slot) || []
 			} catch {
 				return []
@@ -3226,7 +4210,7 @@ function build(require) {
 /* A sectioned sidebar, not an app shell: no card boxes, no fills, no handles.
    Rows are the shipped row grammar (24px, 13px label, 6% hover tint); the only
    chrome is a hairline between the two sections. */
-.dsc-root{display:flex;flex-direction:column;flex:1 1 auto;min-height:0;height:100%;overflow:hidden;padding:0 0 4px;color:var(--dsw-alias-label-primary)}
+.dsc-root{display:flex;flex-direction:column;flex:1 1 auto;min-height:0;height:100%;box-sizing:border-box;overflow:hidden;padding:0 0 4px;color:var(--dsw-alias-label-primary)}
 .dsc-root *{box-sizing:border-box}
 .dsc-card{display:grid;grid-template-rows:28px minmax(0,1fr);min-height:0;flex:none}
 .dsc-wscard{flex:0 0 auto;min-height:0;overflow:hidden}
@@ -3254,7 +4238,7 @@ function build(require) {
 .dsc-splitter::after{content:'';position:absolute;left:10px;right:10px;top:3px;height:1px;background:color-mix(in srgb,var(--dsw-alias-label-primary) 8%,transparent);transition:background .12s ease}
 .dsc-splitter:hover::after,.dsc-splitter:focus-visible::after{background:color-mix(in srgb,var(--dsw-alias-label-primary) 26%,transparent)}
 .dsc-splitter-hidden{display:none}
-.dsc-filesbody{flex:1 1 auto;min-height:0;overflow-x:hidden}
+.dsc-filesbody{flex:1 1 auto;min-height:0;max-height:40vh;overflow-x:hidden}
 /* With the Workspaces card folded, the empty column belongs to the file tree
    rather than to a dead gap under the cards. */
 
@@ -3265,7 +4249,7 @@ function build(require) {
    instead of one grey column. */
 .dsc-file-row .dsc-folder.dsc-dir{color:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 78%,var(--dsw-alias-label-tertiary))}
 .dsc-filepad{display:inline-block;width:14px;flex:none}
-.dsc-pluginbody{flex:1 1 auto;min-height:0}
+.dsc-pluginbody{flex:1 1 auto;min-height:0;max-height:44vh}
 .dsc-row{display:flex;align-items:center;gap:2px;min-height:26px;border-radius:5px;padding:0 6px;position:relative}
 .dsc-row:hover{background:color-mix(in srgb,var(--dsw-alias-label-primary) 6%,transparent)}
 .dsc-rowmain{display:flex;align-items:center;gap:5px;flex:1 1 auto;min-width:0;height:26px;padding:0;border:0;background:transparent;color:inherit;font:inherit;font-size:13px;text-align:left;cursor:pointer}
@@ -3275,7 +4259,9 @@ function build(require) {
 .dsc-catlabel{font-size:12px;font-weight:600}
 .dsc-caret{display:inline-flex;align-items:center;justify-content:center;width:14px;height:14px;flex:none;color:var(--dsw-alias-label-tertiary);transition:transform .12s ease}
 .dsc-caret-open{transform:rotate(90deg)}
-.dsc-countcell{flex:none;min-width:20px;text-align:right;font-size:11px;color:var(--dsw-alias-label-tertiary);font-variant-numeric:tabular-nums;transition:opacity .1s ease}
+.dsc-countcell{flex:none;min-width:14px;margin-left:6px;text-align:right;font-size:11px;color:var(--dsw-alias-label-tertiary);font-variant-numeric:tabular-nums;transition:opacity .1s ease}
+.dsc-rowtime{flex:none;margin-left:8px;font-size:10.5px;color:var(--dsw-alias-label-caption,var(--dsw-alias-label-tertiary));font-variant-numeric:tabular-nums;transition:opacity .1s ease}
+.dsc-row:hover .dsc-rowtime,.dsc-row:focus-within .dsc-rowtime{opacity:0}
 .dsc-row:hover .dsc-countcell,.dsc-row:focus-within .dsc-countcell{opacity:0}
 .dsc-folder{display:inline-flex;align-items:center;color:var(--dsw-alias-label-tertiary);flex:none}
 .dsc-rowacts{position:absolute;right:3px;top:50%;transform:translateY(-50%);display:flex;align-items:center;gap:1px;opacity:0;pointer-events:none;transition:opacity .12s ease;border-radius:5px;padding-left:4px}
@@ -3345,6 +4331,13 @@ function build(require) {
 .dsc-menu-trailing{margin-left:auto;flex:none;display:inline-flex;align-items:center;gap:4px;color:var(--dsw-alias-label-tertiary);font-size:11px}
 .dsc-scrim{position:fixed;inset:0;z-index:4100;background:rgba(0,0,0,.28);display:flex;align-items:center;justify-content:center;padding:24px}
 .dsc-dialog{width:min(360px,100%);border-radius:12px;border:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-overlay);padding:14px;display:flex;flex-direction:column;gap:10px;box-shadow:0 16px 40px rgba(0,0,0,.24)}
+.dsc-combo{display:flex;flex-direction:column;gap:4px}
+.dsc-combo-list{display:flex;flex-direction:column;max-height:220px;overflow:auto;padding:2px;border-radius:8px;background:color-mix(in srgb,var(--dsw-alias-label-primary) 4%,transparent)}
+.dsc-dialog-options{display:flex;flex-direction:column;gap:1px;margin:2px 0 8px;max-height:280px;overflow:auto}
+.dsc-dialog-option{display:flex;align-items:center;justify-content:space-between;gap:8px;height:28px;padding:0 8px;border:0;border-radius:6px;background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:12.5px;text-align:left;cursor:pointer}
+.dsc-dialog-option:hover{background:color-mix(in srgb,var(--dsw-alias-label-primary) 8%,transparent)}
+.dsc-dialog-option-active{color:var(--dsw-alias-brand-primary)}
+.dsc-dialog-check{flex:none;font-size:11px}
 .dsc-dialog-title{font-size:13px;font-weight:600;color:var(--dsw-alias-label-primary)}
 .dsc-dialog-message{font-size:12px;color:var(--dsw-alias-label-secondary);line-height:1.5}
 .dsc-input{height:30px;border-radius:6px;border:1px solid var(--dsw-alias-border-l2);background:transparent;color:var(--dsw-alias-label-primary);padding:0 8px;font-size:13px;outline:none}
@@ -3363,6 +4356,12 @@ function build(require) {
 [class*="footArea"]{position:relative}
 [class*="footerActions"] > :has(.dsc-modeswitch){position:absolute;right:var(--dsh-sidebar-inline-padding,8px);bottom:4px;z-index:3;display:flex !important;align-items:center;justify-content:flex-end;flex:none;width:auto;min-width:0;height:32px}
 .dsc-modeswitch-row{display:flex;align-items:center;justify-content:flex-end;width:auto;height:32px;padding:0}
+.dsc-row-hidden{display:none!important}
+/* Collapsed sidebar: one icon per card, matching the shell's own rail. */
+.dsc-rail{display:flex;flex-direction:column;align-items:center;gap:2px;padding:4px 0}
+.dsc-railbtn{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;padding:0;border:0;border-radius:8px;background:transparent;color:var(--dsw-alias-label-secondary);cursor:pointer}
+.dsc-railbtn:hover{background:color-mix(in srgb,var(--dsw-alias-label-primary) 8%,transparent);color:var(--dsw-alias-label-primary)}
+.dsc-railicon{display:block;width:18px;height:18px}
 .dsc-modeswitch{display:inline-flex;align-items:center;gap:6px;border:0;background:transparent;color:var(--dsw-alias-label-tertiary);font-size:12px;cursor:pointer;padding:3px 6px;border-radius:6px}
 .dsc-modeswitch:hover{color:var(--dsw-alias-label-primary);background:color-mix(in srgb,var(--dsw-alias-label-primary) 8%,transparent)}
 .dsc-modeswitch-label{white-space:nowrap}
@@ -3372,7 +4371,7 @@ function build(require) {
 .dsc-switch-on .dsc-switch-knob{transform:translateX(11px)}
 /* While the cards own the column, the shell's own panel strip would duplicate
    the plugin card. It is drawn by ui-sidebar, which no slot can rearrange. */
-html.dsc-on [class*="panelList"]{display:none!important}
+html.dsc-on [class*="panelList"],html.dsc-on [data-sidebar-scrollport] > nav{display:none!important}
 `
 
 		function ensureStyles() {
@@ -3389,6 +4388,14 @@ html.dsc-on [class*="panelList"]{display:none!important}
 
 		function apply(ctx) {
 			ctxRef = ctx
+			disposed = false
+			ctx.effect(
+				() => () => {
+					disposed = true
+					ctxRef = null
+				},
+				`${PACKAGE}: lifetime`
+			)
 			ensureStyles()
 			// The state route may not be reachable in the first frames; retry a few
 			// times while the English fallback keeps the cards readable.
@@ -3402,6 +4409,14 @@ html.dsc-on [class*="panelList"]{display:none!important}
 			const pluginEntriesStore = createPluginEntriesStore()
 
 			const refreshEntries = () => {
+				if (disposed) return
+				try {
+					refreshEntriesOnce()
+				} catch {
+					/* a disposed context mid-refresh: the next boot fills it again */
+				}
+			}
+			const refreshEntriesOnce = () => {
 				const panels = readSlotEntries('sidebar.panellist')
 				const footers = readSlotEntries('sidebar.footer.action')
 				const previous = pluginEntriesStore.getSnapshot()
@@ -3637,7 +4652,7 @@ html.dsc-on [class*="panelList"]{display:none!important}
 								registrant: PACKAGE,
 								inject: injectedProps
 							},
-							Root
+							RootShell
 						)
 					} else if (!wanted && disposeRegistration !== undefined) {
 						disposeRegistration()
@@ -3677,6 +4692,8 @@ html.dsc-on [class*="panelList"]{display:none!important}
 					},
 					function ViewSwitch(props) {
 						const stateNow = useStateTick()
+						const rail = useSidebarRail()
+						if (rail) return h('div', { className: 'dsc-modeswitch-row dsc-row-hidden' })
 						const cards = stateNow.mode === 'cards'
 						const label = cards ? t('mode.native') : t('mode.cards')
 						const wide = props.wide !== false
@@ -3724,12 +4741,25 @@ html.dsc-on [class*="panelList"]{display:none!important}
 				/* without a subscription the boot retries below still fill it */
 			}
 			for (const delay of [200, 600, 1400, 3000, 6000, 12000]) {
-				setTimeout(refreshEntries, delay)
+				setTimeout(() => {
+					if (!disposed) refreshEntries()
+				}, delay)
 			}
 
 			// Host copy first, then the local mirror keeps the page usable when
 			// the state route is unavailable.
 			hydrate()
+		}
+
+		// Pure helpers exposed for the smoke test; nothing in the UI calls this.
+		exports.__test = {
+			baseName: baseName,
+			relativeTime: relativeTime,
+			sanitize: sanitize,
+			matchesWorkspace: matchesWorkspace,
+			matchesSession: matchesSession,
+			visibleBlankSessionId: visibleBlankSessionId,
+			readSidebarRail: readSidebarRail
 		}
 
 		exports.inject = inject
