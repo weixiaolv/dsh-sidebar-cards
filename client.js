@@ -735,6 +735,24 @@ function build(require) {
 			chevronUp: shipped('IconChevronUpOutlineRegular')
 		}
 
+		function StarGlyph(props) {
+			const size = props.size === undefined ? 12 : props.size
+			return h(
+				'svg',
+				{
+					width: size,
+					height: size,
+					viewBox: '0 0 16 16',
+					'aria-hidden': 'true',
+					fill: props.filled === true ? 'currentColor' : 'none',
+					stroke: 'currentColor',
+					strokeWidth: 1.3,
+					strokeLinejoin: 'round'
+				},
+				h('path', { d: 'M8 1.8l1.9 3.9 4.3.6-3.1 3 .7 4.3L8 11.6l-3.8 2 .7-4.3-3.1-3 4.3-.6z' })
+			)
+		}
+
 		function Icon(props) {
 			const size = props.size === undefined ? 14 : props.size
 			const ShippedIcon = SHIPPED[props.name]
@@ -3379,19 +3397,34 @@ function build(require) {
 								'span',
 								{ className: 'dsc-rowlabel dsc-strong' },
 								workspaceLabel(workspace),
-								isFavorite(workspace.workspaceId)
-									? h('span', { className: 'dsc-favmark', 'aria-label': t('workspace.favorite') }, '★')
-									: null
+								h(
+									'span',
+									{
+										role: 'button',
+										tabIndex: 0,
+										className: 'dsc-favbtn' + (isFavorite(workspace.workspaceId) ? ' dsc-favbtn-on' : ''),
+										title: isFavorite(workspace.workspaceId) ? t('workspace.unfavorite') : t('workspace.favorite'),
+										'aria-label': isFavorite(workspace.workspaceId) ? t('workspace.unfavorite') : t('workspace.favorite'),
+										'aria-pressed': isFavorite(workspace.workspaceId),
+										onClick: (event) => {
+											event.stopPropagation()
+											toggleFavorite(workspace.workspaceId)
+										},
+										onKeyDown: (event) => {
+											if (event.key === 'Enter' || event.key === ' ') {
+												event.preventDefault()
+												event.stopPropagation()
+												toggleFavorite(workspace.workspaceId)
+											}
+										}
+									},
+									h(StarGlyph, { filled: isFavorite(workspace.workspaceId), size: 12 })
+								)
 							)
 						),
 						h(
 							'span',
 							{ className: 'dsc-rowacts' },
-							h(IconButton, {
-								name: 'star',
-								label: isFavorite(workspace.workspaceId) ? t('workspace.unfavorite') : t('workspace.favorite'),
-								onClick: () => toggleFavorite(workspace.workspaceId)
-							}),
 							h(IconButton, {
 								name: 'plus',
 								label: t('workspace.newSession'),
@@ -4310,7 +4343,9 @@ function build(require) {
 .dsc-caret{display:inline-flex;align-items:center;justify-content:center;width:14px;height:14px;flex:none;color:var(--dsw-alias-label-tertiary);transition:transform .12s ease}
 .dsc-caret-open{transform:rotate(90deg)}
 .dsc-countcell{flex:none;min-width:14px;margin-left:6px;text-align:right;font-size:11px;color:var(--dsw-alias-label-tertiary);font-variant-numeric:tabular-nums;transition:opacity .1s ease}
-.dsc-favmark{margin-left:4px;font-size:10px;line-height:1;color:var(--dsw-alias-state-warn-primary,var(--dsw-alias-brand-primary))}
+.dsc-favbtn{display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;margin-left:4px;border-radius:4px;color:var(--dsw-alias-label-tertiary);opacity:0;transition:opacity .1s ease,color .1s ease;flex:none}
+.dsc-row:hover .dsc-favbtn,.dsc-row:focus-within .dsc-favbtn,.dsc-favbtn-on{opacity:1}
+.dsc-favbtn-on,.dsc-favbtn:hover,.dsc-favbtn:focus-visible{color:#f0b429}
 .dsc-rowtime{flex:none;margin-left:8px;font-size:10.5px;color:var(--dsw-alias-label-caption,var(--dsw-alias-label-tertiary));font-variant-numeric:tabular-nums;transition:opacity .1s ease}
 .dsc-row:hover .dsc-rowtime,.dsc-row:focus-within .dsc-rowtime{opacity:0}
 .dsc-row:hover .dsc-countcell,.dsc-row:focus-within .dsc-countcell{opacity:0}

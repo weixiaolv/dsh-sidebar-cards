@@ -4,6 +4,15 @@ All notable changes to this plugin. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.2] — 2026-12-20
+
+### Fixed
+
+- The favorite star is one control again: a gold filled star next to the name
+  (click it to unfavorite), and an outline star that appears on hover for a row
+  that is not a favorite (click to favorite). The duplicate ★ plus outline ☆
+  on hover is gone.
+
 ## [0.7.1] — 2026-12-20
 
 ### Added
