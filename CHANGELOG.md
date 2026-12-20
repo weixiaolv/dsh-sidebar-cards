@@ -4,6 +4,16 @@ All notable changes to this plugin. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.1] — 2026-12-20
+
+### Added
+
+- **Favorites**: star any workspace from its context menu or the hover actions; a
+  ★ marks it in the list.
+- Workspaces view options gain **Favorites only**: hides every workspace that is
+  not starred, drops categories left empty, and shows a hint when nothing is
+  starred yet. Works together with search, sorting and the archived filter.
+
 ## [0.7.0] — 2026-11-21
 
 Requires **DSH 0.2.2-rc.5** or newer: that release moved the sidebar into a

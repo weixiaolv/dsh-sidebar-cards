@@ -336,6 +336,10 @@ function behaviourChecks(exportsObj) {
     undefined
   )
 
+  // favorites survive a round trip and are de-duplicated
+  check('favorites sanitize', test.sanitize({ favorites: ['a', 'a', 'b', ''], favoriteOnly: true }).favorites, ['a', 'b'])
+  check('favoriteOnly normalize', test.sanitize({ favoriteOnly: 'yes' }).favoriteOnly, false)
+
   // pins from another layout must not survive
   const sanitized = test.sanitize({ layoutVersion: 3, panelPins: { files: 500 } })
   check('layoutVersion drops pins', sanitized.panelPins, { workspaces: null, plugins: null, files: null })

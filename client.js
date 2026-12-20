@@ -244,6 +244,10 @@ function build(require) {
 			"options.archivedDefault": "Hide archived",
 			"options.archivedShow": "All conversations (show archived)",
 			"options.archivedOnly": "Archived only",
+			"options.favoriteOnly": "Favorites only",
+			"workspace.favorite": "Add to favorites",
+			"workspace.unfavorite": "Remove from favorites",
+			"workspace.noFavorites": "No favorite workspaces yet",
 			"options.sortHeader": "Workspace order",
 			"options.sortManual": "Manual order",
 			"options.sortName": "By name",
@@ -460,6 +464,8 @@ function build(require) {
 			panelPins: { workspaces: null, plugins: null, files: null },
 			workspaceSort: 'manual',
 			workspaceSortDir: 'asc',
+			favorites: [],
+			favoriteOnly: false,
 			lang: 'auto',
 			pluginCollapsed: true,
 			pluginGroups: [],
@@ -510,6 +516,10 @@ function build(require) {
 				})(),
 				workspaceSort: ['manual', 'name', 'time'].indexOf(merged.workspaceSort) === -1 ? 'manual' : merged.workspaceSort,
 				workspaceSortDir: merged.workspaceSortDir === 'desc' ? 'desc' : 'asc',
+				favorites: Array.isArray(merged.favorites)
+					? Array.from(new Set(merged.favorites.filter((id) => typeof id === 'string' && id !== '')))
+					: [],
+				favoriteOnly: merged.favoriteOnly === true,
 				lang: sanitizeLang(merged.lang),
 				pluginCollapsed: merged.pluginCollapsed !== false,
 				pluginGroups,
@@ -676,6 +686,7 @@ function build(require) {
 			unarchive:
 				'M2.4 2.9h11.2v2.9H2.4zM3.4 5.8h9.2v6.6a1.2 1.2 0 0 1-1.2 1.2H4.6a1.2 1.2 0 0 1-1.2-1.2zM8 12.9V8.1M6.1 10l1.9-1.9L9.9 10',
 			pin: 'M9.4 2.3 13.7 6.6 11.9 8.4 11.3 11.3 8.1 8.1 3.4 12.8 3.2 12.6 7.9 7.9 4.7 4.7 7.6 4.1z',
+			star: 'M8 1.8l1.9 3.9 4.3.6-3.1 3 .7 4.3L8 11.6l-3.8 2 .7-4.3-3.1-3 4.3-.6z',
 			eye: 'M1.8 8S4.2 3.9 8 3.9 14.2 8 14.2 8 11.8 12.1 8 12.1 1.8 8 1.8 8zM8 6.1a1.9 1.9 0 1 1 0 3.8 1.9 1.9 0 0 1 0-3.8z',
 			eyeOff: 'M2 2l12 12M6.4 4.3A6.9 6.9 0 0 1 8 3.9C11.8 3.9 14.2 8 14.2 8a10 10 0 0 1-2 2.4M4.2 5.6A9.9 9.9 0 0 0 1.8 8S4.2 12.1 8 12.1c.6 0 1.2-.1 1.7-.3',
 			grip: 'M6 4h.01M10 4h.01M6 8h.01M10 8h.01M6 12h.01M10 12h.01',
@@ -2926,6 +2937,12 @@ function build(require) {
 			const actions = props.actions || {}
 			const workspaces = Array.isArray(wsSnap.items) ? wsSnap.items : []
 			const lower = needle.trim().toLowerCase()
+			const favorites = Array.isArray(stateNow.favorites) ? stateNow.favorites : []
+			const isFavorite = (workspaceId) => favorites.indexOf(workspaceId) !== -1
+			const toggleFavorite = (workspaceId) =>
+				setState({
+					favorites: isFavorite(workspaceId) ? favorites.filter((id) => id !== workspaceId) : favorites.concat([workspaceId])
+				})
 
 			/**
 			 * The Session the main view is showing. `retainedBy.mainView` is the
@@ -2991,6 +3008,7 @@ function build(require) {
 			const buckets = new Map(categories.map((category) => [category.id, []]))
 			const unassigned = []
 			for (const workspace of workspaces) {
+				if (stateNow.favoriteOnly === true && !isFavorite(workspace.workspaceId)) continue
 				if (lower !== '') {
 					const ownMatch = matchesWorkspace(workspace, lower)
 					const sessionMatch = (sessionCache.get(workspace.workspaceId) || []).length > 0
@@ -3141,6 +3159,11 @@ function build(require) {
 							})
 					},
 					{ label: t('workspace.copyPath'), onSelect: () => copy(workspace.path) },
+					{
+						label: isFavorite(workspace.workspaceId) ? t('workspace.unfavorite') : t('workspace.favorite'),
+						icon: 'star',
+						onSelect: () => toggleFavorite(workspace.workspaceId)
+					},
 					{ separator: true }
 				]
 				if (categories.length > 0) {
@@ -3352,11 +3375,23 @@ function build(require) {
 							},
 							h('span', { className: 'dsc-caret' + (expanded ? ' dsc-caret-open' : '') }, h(Icon, { name: 'chevron', size: 12 })),
 							h('span', { className: 'dsc-folder' }, h(Icon, { name: expanded ? 'folderOpen' : 'folder', size: 13 })),
-							h('span', { className: 'dsc-rowlabel dsc-strong' }, workspaceLabel(workspace))
+							h(
+								'span',
+								{ className: 'dsc-rowlabel dsc-strong' },
+								workspaceLabel(workspace),
+								isFavorite(workspace.workspaceId)
+									? h('span', { className: 'dsc-favmark', 'aria-label': t('workspace.favorite') }, '★')
+									: null
+							)
 						),
 						h(
 							'span',
 							{ className: 'dsc-rowacts' },
+							h(IconButton, {
+								name: 'star',
+								label: isFavorite(workspace.workspaceId) ? t('workspace.unfavorite') : t('workspace.favorite'),
+								onClick: () => toggleFavorite(workspace.workspaceId)
+							}),
 							h(IconButton, {
 								name: 'plus',
 								label: t('workspace.newSession'),
@@ -3499,6 +3534,13 @@ function build(require) {
 							)
 				)
 
+			const favoritesOnlyActive = stateNow.favoriteOnly === true
+			const visibleCategories = favoritesOnlyActive
+				? categories.filter((category) => (buckets.get(category.id) || []).length > 0)
+				: categories
+			const visibleWorkspaceCount =
+				orderedUnassigned.length + visibleCategories.reduce((sum, category) => sum + (buckets.get(category.id) || []).length, 0)
+
 			const open = stateNow.workspaceCollapsed !== true
 
 			return h(
@@ -3530,6 +3572,12 @@ function build(require) {
 									{ label: t('options.archivedDefault'), trailing: check('default'), onSelect: () => setState({ archived: 'default' }) },
 									{ label: t('options.archivedShow'), trailing: check('show'), onSelect: () => setState({ archived: 'show' }) },
 									{ label: t('options.archivedOnly'), trailing: check('only'), onSelect: () => setState({ archived: 'only' }) },
+									{ separator: true },
+									{
+										label: t('options.favoriteOnly'),
+										trailing: stateNow.favoriteOnly === true ? '✓' : '',
+										onSelect: () => setState({ favoriteOnly: stateNow.favoriteOnly !== true })
+									},
 									{ separator: true },
 									{ header: true, label: t('options.sortHeader') },
 									{
@@ -3641,8 +3689,8 @@ function build(require) {
 										h(IconButton, { name: 'close', label: t('action.close'), onClick: clearError })
 									)
 								: null,
-							categories.map(renderCategory),
-							unassigned.length > 0 || categories.length === 0
+							visibleCategories.map(renderCategory),
+							unassigned.length > 0 || (categories.length === 0 && !favoritesOnlyActive)
 								? h(
 								'div',
 								{
@@ -3674,9 +3722,11 @@ function build(require) {
 								h('div', { className: 'dsc-group-body' }, orderedUnassigned.map((workspace) => renderWorkspace(workspace, 0)))
 							)
 								: null,
-							workspaces.length === 0
-								? h('div', { className: 'dsc-empty dsc-empty-block' }, t('workspace.empty'))
-								: null
+							favoritesOnlyActive && visibleWorkspaceCount === 0 && workspaces.length > 0
+								? h('div', { className: 'dsc-empty dsc-empty-block' }, t('workspace.noFavorites'))
+								: workspaces.length === 0
+									? h('div', { className: 'dsc-empty dsc-empty-block' }, t('workspace.empty'))
+									: null
 						)
 					: null,
 				menu ? h(Popover, { x: menu.x, y: menu.y, items: menu.items, onClose: () => setMenu(null) }) : null,
@@ -4260,6 +4310,7 @@ function build(require) {
 .dsc-caret{display:inline-flex;align-items:center;justify-content:center;width:14px;height:14px;flex:none;color:var(--dsw-alias-label-tertiary);transition:transform .12s ease}
 .dsc-caret-open{transform:rotate(90deg)}
 .dsc-countcell{flex:none;min-width:14px;margin-left:6px;text-align:right;font-size:11px;color:var(--dsw-alias-label-tertiary);font-variant-numeric:tabular-nums;transition:opacity .1s ease}
+.dsc-favmark{margin-left:4px;font-size:10px;line-height:1;color:var(--dsw-alias-state-warn-primary,var(--dsw-alias-brand-primary))}
 .dsc-rowtime{flex:none;margin-left:8px;font-size:10.5px;color:var(--dsw-alias-label-caption,var(--dsw-alias-label-tertiary));font-variant-numeric:tabular-nums;transition:opacity .1s ease}
 .dsc-row:hover .dsc-rowtime,.dsc-row:focus-within .dsc-rowtime{opacity:0}
 .dsc-row:hover .dsc-countcell,.dsc-row:focus-within .dsc-countcell{opacity:0}

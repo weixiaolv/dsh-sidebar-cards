@@ -130,5 +130,9 @@
   "time.months": "{n} мес",
   "time.years": "{n} г",
   "workspace.moveToPlaceholder": "Введите для фильтра или название новой категории",
-  "files.openEditor": "Открыть в редакторе по умолчанию"
+  "files.openEditor": "Открыть в редакторе по умолчанию",
+  "workspace.favorite": "Добавить в избранное",
+  "workspace.unfavorite": "Убрать из избранного",
+  "options.favoriteOnly": "Только избранные",
+  "workspace.noFavorites": "Избранных рабочих пространств пока нет"
 }

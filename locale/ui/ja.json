@@ -130,5 +130,9 @@
   "time.months": "{n}か月",
   "time.years": "{n}年",
   "workspace.moveToPlaceholder": "入力で絞り込み、または新しい分類名を入力",
-  "files.openEditor": "既定のエディタで開く"
+  "files.openEditor": "既定のエディタで開く",
+  "workspace.favorite": "お気に入りに追加",
+  "workspace.unfavorite": "お気に入りから削除",
+  "options.favoriteOnly": "お気に入りのみ表示",
+  "workspace.noFavorites": "お気に入りのワークスペースはまだありません"
 }

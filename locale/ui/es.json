@@ -130,5 +130,9 @@
   "time.months": "{n} mes",
   "time.years": "{n} a",
   "workspace.moveToPlaceholder": "Escribe para filtrar o nombrar una categoría nueva",
-  "files.openEditor": "Abrir en el editor predeterminado"
+  "files.openEditor": "Abrir en el editor predeterminado",
+  "workspace.favorite": "Añadir a favoritos",
+  "workspace.unfavorite": "Quitar de favoritos",
+  "options.favoriteOnly": "Solo favoritos",
+  "workspace.noFavorites": "Aún no hay espacios de trabajo favoritos"
 }

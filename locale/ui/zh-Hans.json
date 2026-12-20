@@ -130,5 +130,9 @@
   "time.months": "{n}个月",
   "time.years": "{n}年",
   "workspace.moveToPlaceholder": "输入以筛选，或直接输入新分类名",
-  "files.openEditor": "用默认编辑器打开"
+  "files.openEditor": "用默认编辑器打开",
+  "workspace.favorite": "添加到收藏",
+  "workspace.unfavorite": "取消收藏",
+  "options.favoriteOnly": "只显示收藏",
+  "workspace.noFavorites": "还没有收藏的工作区"
 }

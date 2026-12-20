@@ -202,6 +202,8 @@ function normalizeState(raw) {
     'workspaceCollapsed',
     'layoutVersion',
     'filesFollow',
+    'favorites',
+    'favoriteOnly',
     'panelPins',
     'workspaceSort',
     'workspaceSortDir',

@@ -130,5 +130,9 @@
   "time.months": "{n} Mon.",
   "time.years": "{n} J.",
   "workspace.moveToPlaceholder": "Tippen zum Filtern oder neuen Kategorienamen eingeben",
-  "files.openEditor": "Im Standardeditor öffnen"
+  "files.openEditor": "Im Standardeditor öffnen",
+  "workspace.favorite": "Zu Favoriten hinzufügen",
+  "workspace.unfavorite": "Aus Favoriten entfernen",
+  "options.favoriteOnly": "Nur Favoriten",
+  "workspace.noFavorites": "Noch keine favorisierten Arbeitsbereiche"
 }
