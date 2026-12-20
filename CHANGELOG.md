@@ -4,6 +4,13 @@ All notable changes to this plugin. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.3] — 2026-12-20
+
+### Fixed
+
+- The favorite star is vertically centred against the workspace name (the label is
+  a flex row now, with the text itself keeping the ellipsis).
+
 ## [0.7.2] — 2026-12-20
 
 ### Fixed

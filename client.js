@@ -3395,8 +3395,8 @@ function build(require) {
 							h('span', { className: 'dsc-folder' }, h(Icon, { name: expanded ? 'folderOpen' : 'folder', size: 13 })),
 							h(
 								'span',
-								{ className: 'dsc-rowlabel dsc-strong' },
-								workspaceLabel(workspace),
+								{ className: 'dsc-rowlabel dsc-strong dsc-wslabel' },
+								h('span', { className: 'dsc-wslabeltext' }, workspaceLabel(workspace)),
 								h(
 									'span',
 									{
@@ -4343,6 +4343,8 @@ function build(require) {
 .dsc-caret{display:inline-flex;align-items:center;justify-content:center;width:14px;height:14px;flex:none;color:var(--dsw-alias-label-tertiary);transition:transform .12s ease}
 .dsc-caret-open{transform:rotate(90deg)}
 .dsc-countcell{flex:none;min-width:14px;margin-left:6px;text-align:right;font-size:11px;color:var(--dsw-alias-label-tertiary);font-variant-numeric:tabular-nums;transition:opacity .1s ease}
+.dsc-wslabel{display:flex;align-items:center}
+.dsc-wslabeltext{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dsc-favbtn{display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;margin-left:4px;border-radius:4px;color:var(--dsw-alias-label-tertiary);opacity:0;transition:opacity .1s ease,color .1s ease;flex:none}
 .dsc-row:hover .dsc-favbtn,.dsc-row:focus-within .dsc-favbtn,.dsc-favbtn-on{opacity:1}
 .dsc-favbtn-on,.dsc-favbtn:hover,.dsc-favbtn:focus-visible{color:#f0b429}
