@@ -134,5 +134,6 @@
   "workspace.favorite": "Zu Favoriten hinzufügen",
   "workspace.unfavorite": "Aus Favoriten entfernen",
   "options.favoriteOnly": "Nur Favoriten",
-  "workspace.noFavorites": "Noch keine favorisierten Arbeitsbereiche"
+  "workspace.noFavorites": "Noch keine favorisierten Arbeitsbereiche",
+  "options.favoriteOnlyOff": "Alle Arbeitsbereiche anzeigen"
 }

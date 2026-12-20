@@ -134,5 +134,6 @@
   "workspace.favorite": "Добавить в избранное",
   "workspace.unfavorite": "Убрать из избранного",
   "options.favoriteOnly": "Только избранные",
-  "workspace.noFavorites": "Избранных рабочих пространств пока нет"
+  "workspace.noFavorites": "Избранных рабочих пространств пока нет",
+  "options.favoriteOnlyOff": "Показать все рабочие пространства"
 }

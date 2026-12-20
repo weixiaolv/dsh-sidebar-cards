@@ -134,5 +134,6 @@
   "workspace.favorite": "添加到收藏",
   "workspace.unfavorite": "取消收藏",
   "options.favoriteOnly": "只显示收藏",
-  "workspace.noFavorites": "还没有收藏的工作区"
+  "workspace.noFavorites": "还没有收藏的工作区",
+  "options.favoriteOnlyOff": "显示全部工作区"
 }

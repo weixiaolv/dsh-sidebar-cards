@@ -134,5 +134,6 @@
   "workspace.favorite": "Ajouter aux favoris",
   "workspace.unfavorite": "Retirer des favoris",
   "options.favoriteOnly": "Favoris uniquement",
-  "workspace.noFavorites": "Aucun espace de travail favori"
+  "workspace.noFavorites": "Aucun espace de travail favori",
+  "options.favoriteOnlyOff": "Afficher tous les espaces de travail"
 }

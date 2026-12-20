@@ -245,6 +245,7 @@ function build(require) {
 			"options.archivedShow": "All conversations (show archived)",
 			"options.archivedOnly": "Archived only",
 			"options.favoriteOnly": "Favorites only",
+			"options.favoriteOnlyOff": "Show all workspaces",
 			"workspace.favorite": "Add to favorites",
 			"workspace.unfavorite": "Remove from favorites",
 			"workspace.noFavorites": "No favorite workspaces yet",
@@ -3591,6 +3592,18 @@ function build(require) {
 						count: workspaces.length,
 						onToggle: () => setState({ workspaceCollapsed: open })
 					},
+					h(
+						'button',
+						{
+							type: 'button',
+							className: 'dsc-iconbtn dsc-favfilter' + (stateNow.favoriteOnly === true ? ' dsc-favfilter-on' : ''),
+							title: stateNow.favoriteOnly === true ? t('options.favoriteOnlyOff') : t('options.favoriteOnly'),
+							'aria-label': stateNow.favoriteOnly === true ? t('options.favoriteOnlyOff') : t('options.favoriteOnly'),
+							'aria-pressed': stateNow.favoriteOnly === true,
+							onClick: () => setState({ favoriteOnly: stateNow.favoriteOnly !== true })
+						},
+						h(StarGlyph, { filled: stateNow.favoriteOnly === true, size: 13 })
+					),
 					h(IconButton, {
 						name: 'sliders',
 						label: t('options.title'),
@@ -4360,6 +4373,7 @@ function build(require) {
 .dsc-splitbtn{display:inline-flex;align-items:center;gap:0;height:22px;padding:0 3px;border:0;border-radius:5px;background:transparent;color:var(--dsw-alias-label-tertiary);cursor:pointer;flex:none}
 .dsc-splitbtn:hover{background:color-mix(in srgb,var(--dsw-alias-label-primary) 10%,transparent);color:var(--dsw-alias-label-primary)}
 .dsc-iconbtn-active{color:var(--dsw-alias-brand-primary)}
+.dsc-favfilter-on{color:#f0b429}
 .dsc-svg{display:block}
 .dsc-group{display:flex;flex-direction:column}
 .dsc-group + .dsc-group{margin-top:1px}
