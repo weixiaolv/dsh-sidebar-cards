@@ -2378,16 +2378,47 @@ function build(require) {
 				})
 			}
 
+			/**
+			 * DSH 0.3.0 moved native file actions from `remote.session` to the
+			 * `remote.desktopFiles` service. Prefer it when present; keep the old
+			 * entry points as the fallback for 0.2.2 builds.
+			 */
+			const desktopFilesService = () => {
+				const remote = safeService('remote')
+				const desktop = remote && remote.desktopFiles
+				return desktop && typeof desktop.open === 'function' && typeof desktop.applications === 'function'
+					? desktop
+					: null
+			}
+
+			/** Handler list for one path: `{ok, value: NativeFileApplication[]}`. */
+			const queryApplications = (path) => {
+				const desktop = desktopFilesService()
+				if (desktop !== null) return Promise.resolve(desktop.applications({ path }))
+				const remote = safeService('remote')
+				if (remote && remote.session && typeof remote.session.workspacePathApplications === 'function') {
+					return Promise.resolve(remote.session.workspacePathApplications({ path }))
+				}
+				return Promise.resolve(null)
+			}
+
 			const openEntryDefault = (relative) => {
 				if (workspacePath === undefined) return
 				setMenu(null)
 				const remote = safeService('remote')
 				const target = workspacePath + '/' + relative
-				if (!remote || !remote.session || typeof remote.session.openWorkspacePath !== 'function') {
+				const desktop = desktopFilesService()
+				const call =
+					desktop !== null
+						? desktop.open({ path: target, action: 'open' })
+						: remote && remote.session && typeof remote.session.openWorkspacePath === 'function'
+							? remote.session.openWorkspacePath({ path: target })
+							: null
+				if (call === null) {
 					setFailure(t('files.noPath'))
 					return
 				}
-				Promise.resolve(remote.session.openWorkspacePath({ path: target }))
+				Promise.resolve(call)
 					.then((result) => {
 						if (!result || result.ok !== true) {
 							throw new Error(result && result.error && result.error.message ? result.error.message : 'open failed')
@@ -2399,7 +2430,23 @@ function build(require) {
 			const openEntryWithApp = (relative, app) => {
 				if (workspacePath === undefined) return
 				setMenu(null)
-				hostCallRaw('openWithApp', { path: workspacePath + '/' + relative, app }).then((result) => {
+				const target = workspacePath + '/' + relative
+				const desktop = desktopFilesService()
+				if (desktop !== null) {
+					if (app === null || typeof app !== 'object' || typeof app.id !== 'string') {
+						setFailure(t('files.openFailed'))
+						return
+					}
+					Promise.resolve(desktop.open({ path: target, action: 'open', application: app.id }))
+						.then((result) => {
+							if (!result || result.ok !== true) {
+								throw new Error(result && result.error && result.error.message ? result.error.message : 'open failed')
+							}
+						})
+						.catch((error) => setFailure(describe(error)))
+					return
+				}
+				hostCallRaw('openWithApp', { path: target, app: typeof app === 'string' ? app : app && app.name }).then((result) => {
 					if (result === null || result.ok !== true) {
 						const message = result && result.error && result.error.message ? result.error.message : t('files.openFailed')
 						setFailure(message)
@@ -2450,7 +2497,7 @@ function build(require) {
 							label: platformKind() === 'explorer' ? t('files.openEditor') : tf('files.openWithApp', { app: editor.name }),
 							iconSrc: editor.icon || undefined,
 							icon: 'openIn',
-							onSelect: () => openEntryWithApp(relative, editor.name)
+							onSelect: () => openEntryWithApp(relative, editor)
 						})
 					}
 					openRows.push(
@@ -2488,14 +2535,17 @@ function build(require) {
 				// Name the application that will actually open this file, the same way
 				// the card's own options menu names it for the selection.
 				const remote = safeService('remote')
-				if (!remote || !remote.session || typeof remote.session.workspacePathApplications !== 'function') {
+				const hasApps =
+					desktopFilesService() !== null ||
+					(remote && remote.session && typeof remote.session.workspacePathApplications === 'function')
+				if (!hasApps) {
 					show(null, null)
 					return
 				}
 				// A code editor beats the browser-like default handler for a source file:
 				// the OS has one "open" action, so the choice has to happen here.
 				const EDITORS = ['cursor', 'visual studio code', 'vscode', 'code', 'zed', 'sublime', 'atom', 'webstorm', 'neovim', 'textedit', 'notepad']
-				Promise.resolve(remote.session.workspacePathApplications({ path: workspacePath + '/' + relative }))
+				queryApplications(workspacePath + '/' + relative)
 					.then((result) => {
 						const apps = result && result.ok === true && Array.isArray(result.value) ? result.value : []
 						const chosen = apps.find((entry) => entry && entry.default === true) || apps[0] || null
@@ -2567,12 +2617,15 @@ function build(require) {
 			React.useEffect(() => {
 				const remote = safeService('remote')
 				const path = targetPath()
-				if (!remote || !remote.session || typeof remote.session.workspacePathApplications !== 'function' || path === undefined) {
+				const available =
+					desktopFilesService() !== null ||
+					(remote && remote.session && typeof remote.session.workspacePathApplications === 'function')
+				if (!available || path === undefined) {
 					setDefaultApp(null)
 					return undefined
 				}
 				let cancelled = false
-				Promise.resolve(remote.session.workspacePathApplications({ path }))
+				queryApplications(path)
 					.then((result) => {
 						if (cancelled) return
 						const apps = result && result.ok === true && Array.isArray(result.value) ? result.value : []
@@ -2647,11 +2700,22 @@ function build(require) {
 			const openDefaultApp = () => {
 				const remote = safeService('remote')
 				const path = targetPath()
-				if (!remote || !remote.session || typeof remote.session.openWorkspacePath !== 'function' || path === undefined) {
+				if (path === undefined) {
 					setFailure(t('files.noPath'))
 					return
 				}
-				Promise.resolve(remote.session.openWorkspacePath({ path }))
+				const desktop = desktopFilesService()
+				const call =
+					desktop !== null
+						? desktop.open({ path, action: 'open' })
+						: remote && remote.session && typeof remote.session.openWorkspacePath === 'function'
+							? remote.session.openWorkspacePath({ path })
+							: null
+				if (call === null) {
+					setFailure(t('files.noPath'))
+					return
+				}
+				Promise.resolve(call)
 					.then((result) => {
 						if (!result || result.ok !== true) {
 							throw new Error(result && result.error && result.error.message ? result.error.message : 'open failed')

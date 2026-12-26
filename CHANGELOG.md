@@ -4,6 +4,17 @@ All notable changes to this plugin. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.8] — 2026-12-26
+
+### Fixed
+
+- DSH 0.3.0 removed `remote.session.openWorkspacePath` and
+  `remote.session.workspacePathApplications`, so "Open with the default
+  application" reported "No project folder" and the open-with list disappeared.
+  The Files card now uses the new `remote.desktopFiles` service
+  (`applications({path})`, `open({path, action})`, with a handler's id for
+  "open with…") and keeps the old session calls as a fallback for 0.2.2 builds.
+
 ## [0.7.7] — 2026-12-26
 
 ### Fixed

@@ -1,6 +1,6 @@
 {
   "name": "dsh-sidebar-cards",
-  "version": "0.7.7",
+  "version": "0.7.8",
   "description": "Card-style left sidebar: workspace and session management, plugin management, and project file management.",
   "type": "module",
   "main": "index.js",
