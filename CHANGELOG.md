@@ -4,6 +4,16 @@ All notable changes to this plugin. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.5] — 2026-12-26
+
+### Fixed
+
+- Reveal in Finder / Explorer failed with HTTP 404: the open-in-app requests were
+  relative (`open-in-app/apps`) and resolved against a nested page URL. They now
+  use the absolute `/open-in-app/…` paths, matching the shipped client.
+- A failed file action (open, reveal, rename…) no longer empties the Files card:
+  the error is shown as a dismissible banner above the tree.
+
 ## [0.7.4] — 2026-12-20
 
 ### Added

@@ -2585,7 +2585,7 @@ function build(require) {
 					setRevealIcon(null)
 					return undefined
 				}
-				const url = 'open-in-app/icon/' + kind
+				const url = '/open-in-app/icon/' + kind
 				let cancelled = false
 				const probe = new Image()
 				probe.onload = () => {
@@ -2615,13 +2615,13 @@ function build(require) {
 				if (path === undefined) return
 				const preferred = platformKind() === 'finder' ? ['finder'] : platformKind() === 'explorer' ? ['explorer'] : ['filemanager', 'finder', 'explorer']
 				Promise.resolve()
-					.then(() => fetch('open-in-app/apps', { headers: { accept: 'application/json' } }))
+					.then(() => fetch('/open-in-app/apps', { headers: { accept: 'application/json' } }))
 					.then((response) => (response.ok ? response.json() : null))
 					.then((payload) => {
 						const apps = payload && Array.isArray(payload.apps) ? payload.apps : []
 						const manager = preferred.find((id) => apps.indexOf(id) !== -1) || ['finder', 'explorer', 'filemanager'].find((id) => apps.indexOf(id) !== -1)
 						if (manager === undefined) throw new Error(t('files.revealGeneric'))
-						return fetch('open-in-app/open', {
+						return fetch('/open-in-app/open', {
 							method: 'POST',
 							headers: { 'content-type': 'application/json' },
 							body: JSON.stringify({ app: manager, path })
@@ -2912,11 +2912,19 @@ function build(require) {
 							{ className: 'dsc-cardbody dsc-filesbody', 'data-card-body': true },
 							activeSessionId === undefined || workspacePath === undefined
 								? h('div', { className: 'dsc-empty dsc-empty-block' }, t('files.noSession'))
-								: failure !== null
-									? h('div', { className: 'dsc-empty dsc-empty-block' }, failure)
-									: rows.length > 0
-										? rows
-										: h('div', { className: 'dsc-empty dsc-empty-block' }, t('files.empty')),
+								: [
+										// An action failing (open / reveal / rename) is a banner over
+										// the tree, not a reason to hide the tree.
+										failure !== null
+											? h(
+													'div',
+													{ className: 'dsc-error' },
+													h('span', null, failure),
+													h(IconButton, { name: 'close', label: t('action.close'), onClick: () => setFailure(null) })
+												)
+											: null,
+										rows.length > 0 ? rows : h('div', { className: 'dsc-empty dsc-empty-block' }, t('files.empty'))
+									],
 							notice !== null ? h('div', { className: 'dsc-hintline' }, notice) : null
 						)
 					: null,
