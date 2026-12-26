@@ -4,6 +4,15 @@ All notable changes to this plugin. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.7] — 2026-12-26
+
+### Fixed
+
+- `revealPath` / preview following could be handed an absolute path (a preview
+  address carries one) and concatenated it under the workspace root
+  (`<root>//Users/…`, ENOENT). Paths coming from a preview address or the
+  selection are now normalised to workspace-relative before use.
+
 ## [0.7.6] — 2026-12-26
 
 ### Fixed

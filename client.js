@@ -1951,6 +1951,18 @@ function build(require) {
 			selectionRef.current = selection
 
 			/**
+			 * Some preview addresses (chat links, the native files panel) carry an
+			 * absolute path inside the workspace. The tree deals in relative paths, so
+			 * normalise anything under the workspace root; leave other paths alone.
+			 */
+			const normalizeRelative = (value) => {
+				if (workspacePath === undefined || typeof value !== 'string') return value
+				const root = workspacePath.replace(/[\/]+$/, '')
+				if (value.startsWith(root + '/')) return value.slice(root.length + 1)
+				return value
+			}
+
+			/**
 			 * The file the right sidebar is showing, as a path relative to the
 			 * project. The address comes from the tab's own navigation, so a preview
 			 * opened from a chat link is followed too, not only our own clicks.
@@ -1992,7 +2004,7 @@ function build(require) {
 				}
 				if (sessionId !== activeSessionId) return undefined
 				try {
-					return segments.map((segment) => decodeURIComponent(segment)).join('/')
+					return normalizeRelative(segments.map((segment) => decodeURIComponent(segment)).join('/'))
 				} catch {
 					return undefined
 				}
@@ -2030,6 +2042,7 @@ function build(require) {
 			 */
 			const revealFile = (relativePath) => {
 				if (workspacePath === undefined) return
+				relativePath = normalizeRelative(relativePath)
 				const parts = relativePath.split('/')
 				parts.pop()
 				const ancestors = []
@@ -2545,7 +2558,11 @@ function build(require) {
 			 * failed read leaves just the generic label.
 			 */
 			const targetPath = () =>
-				workspacePath === undefined ? undefined : selection.length > 0 ? workspacePath + '/' + selection[0] : workspacePath
+				workspacePath === undefined
+					? undefined
+					: selection.length > 0
+						? workspacePath + '/' + normalizeRelative(selection[0])
+						: workspacePath
 
 			React.useEffect(() => {
 				const remote = safeService('remote')
