@@ -4,6 +4,14 @@ All notable changes to this plugin. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.11] — 2026-12-26
+
+### Changed
+
+- npm release metadata: peer range now covers DSH 0.3.0 (`>=0.2.2-rc.5 <0.4.0-0`),
+  `engines.dsh` is `>=0.2.2-rc.5`, and `publishConfig.registry` pins the official
+  npm registry (the local npmrc uses a mirror).
+
 ## [0.7.10] — 2026-12-26
 
 ### Fixed
