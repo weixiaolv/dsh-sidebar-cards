@@ -2418,7 +2418,7 @@ function build(require) {
 				const desktop = desktopFilesService()
 				const call =
 					desktop !== null
-						? desktop.open({ path: target, action: 'open' })
+						? desktop.open({ path: target })
 						: remote && remote.session && typeof remote.session.openWorkspacePath === 'function'
 							? remote.session.openWorkspacePath({ path: target })
 							: null
@@ -2445,7 +2445,7 @@ function build(require) {
 						setFailure(t('files.openFailed'))
 						return
 					}
-					Promise.resolve(desktop.open({ path: target, action: 'open', application: app.id }))
+					Promise.resolve(desktop.open({ path: target, application: app.id }))
 						.then((result) => {
 							if (!result || result.ok !== true) {
 								throw new Error(result && result.error && result.error.message ? result.error.message : 'open failed')
@@ -2715,7 +2715,7 @@ function build(require) {
 				const desktop = desktopFilesService()
 				const call =
 					desktop !== null
-						? desktop.open({ path, action: 'open' })
+						? desktop.open({ path })
 						: remote && remote.session && typeof remote.session.openWorkspacePath === 'function'
 							? remote.session.openWorkspacePath({ path })
 							: null

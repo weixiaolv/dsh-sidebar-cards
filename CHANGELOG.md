@@ -4,6 +4,15 @@ All notable changes to this plugin. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.10] — 2026-12-26
+
+### Fixed
+
+- `desktopFiles.open` wire validation rejected `action: "open"`: the schema only
+  knows `action: "reveal"`, and an omitted action means "open with the system
+  default". Default-open calls now send just `{path}` (and
+  `{path, application}` for "open with…"), matching the shipped client.
+
 ## [0.7.9] — 2026-12-26
 
 ### Fixed
