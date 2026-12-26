@@ -74,6 +74,10 @@ function build(require) {
 
 		let ctxRef = null
 		let disposed = false
+		// Filled only when the optional `remote.desktopFiles` service exists (DSH
+		// 0.3.0+): it is reached through a child context that injects it, because
+		// reading it on the root context would fail without the injection.
+		let desktopFilesApi = null
 
 		/* ------------------------------------------------------------ utilities */
 
@@ -2384,11 +2388,15 @@ function build(require) {
 			 * entry points as the fallback for 0.2.2 builds.
 			 */
 			const desktopFilesService = () => {
-				const remote = safeService('remote')
-				const desktop = remote && remote.desktopFiles
-				return desktop && typeof desktop.open === 'function' && typeof desktop.applications === 'function'
-					? desktop
-					: null
+				if (desktopFilesApi !== null) return desktopFilesApi
+				try {
+					const remote = safeService('remote')
+					const desktop = remote && remote.desktopFiles
+					if (desktop && typeof desktop.open === 'function' && typeof desktop.applications === 'function') return desktop
+				} catch {
+					/* not injected in this build */
+				}
+				return null
 			}
 
 			/** Handler list for one path: `{ok, value: NativeFileApplication[]}`. */
@@ -4574,6 +4582,24 @@ html.dsc-on [class*="panelList"],html.dsc-on [data-sidebar-scrollport] > nav{dis
 		function apply(ctx) {
 			ctxRef = ctx
 			disposed = false
+			try {
+				ctx.inject(['remote.desktopFiles'], (child) => {
+					try {
+						desktopFilesApi = child.remote.desktopFiles
+					} catch {
+						desktopFilesApi = null
+						return
+					}
+					child.effect(
+						() => () => {
+							desktopFilesApi = null
+						},
+						`${PACKAGE}: desktopFiles`
+					)
+				})
+			} catch {
+				/* older builds: the session API fallback covers the file actions */
+			}
 			ctx.effect(
 				() => () => {
 					disposed = true

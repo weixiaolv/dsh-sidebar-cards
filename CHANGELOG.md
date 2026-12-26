@@ -4,6 +4,16 @@ All notable changes to this plugin. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.9] — 2026-12-26
+
+### Fixed
+
+- `remote.desktopFiles` is a Cordis service and cannot be read from a context
+  that did not declare it: the Files card showed `Card failed: cannot get
+  property "remote.desktopFiles" without inject`. It is now reached through an
+  optional `ctx.inject(['remote.desktopFiles'], …)` child context, so builds
+  with the service get it and 0.2.2 builds simply keep the old fallback.
+
 ## [0.7.8] — 2026-12-26
 
 ### Fixed
