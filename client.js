@@ -193,6 +193,7 @@ function build(require) {
 			"files.copyOne": "Copy path",
 			"files.entryOptions": "File actions",
 			"files.revealFinder": "Reveal in Finder",
+			"files.revealFailed": "Could not reveal the path",
 			"files.revealExplorer": "Reveal in File Explorer",
 			"files.revealGeneric": "Reveal in the file manager",
 			"files.openDefault": "Open with the system default",
@@ -2610,27 +2611,20 @@ function build(require) {
 			 * place, through the same two Host routes the shipped "Open In…" controls
 			 * use (catalog read, then launch).
 			 */
+			/**
+			 * Reveal the selected file (or the project folder) in the platform file
+			 * manager: `open -R` on macOS selects the item itself, Explorer uses
+			 * /select, and Linux opens the containing folder.
+			 */
 			const revealPath = () => {
 				const path = targetPath()
 				if (path === undefined) return
-				const preferred = platformKind() === 'finder' ? ['finder'] : platformKind() === 'explorer' ? ['explorer'] : ['filemanager', 'finder', 'explorer']
-				Promise.resolve()
-					.then(() => fetch('/open-in-app/apps', { headers: { accept: 'application/json' } }))
-					.then((response) => (response.ok ? response.json() : null))
-					.then((payload) => {
-						const apps = payload && Array.isArray(payload.apps) ? payload.apps : []
-						const manager = preferred.find((id) => apps.indexOf(id) !== -1) || ['finder', 'explorer', 'filemanager'].find((id) => apps.indexOf(id) !== -1)
-						if (manager === undefined) throw new Error(t('files.revealGeneric'))
-						return fetch('/open-in-app/open', {
-							method: 'POST',
-							headers: { 'content-type': 'application/json' },
-							body: JSON.stringify({ app: manager, path })
-						})
-					})
-					.then((response) => {
-						if (!response.ok) throw new Error('HTTP ' + String(response.status))
-					})
-					.catch((error) => setFailure(describe(error)))
+				hostCallRaw('revealPath', { path }).then((result) => {
+					if (result === null || result.ok !== true) {
+						const message = result && result.error && result.error.message ? result.error.message : t('files.revealFailed')
+						setFailure(message)
+					}
+				})
 			}
 
 			const openDefaultApp = () => {

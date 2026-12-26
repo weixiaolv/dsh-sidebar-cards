@@ -4,6 +4,15 @@ All notable changes to this plugin. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.6] — 2026-12-26
+
+### Fixed
+
+- "Reveal in Finder" returned 404 because the open-in-app route only accepts a
+  directory and a selected file was sent. Revealing now goes through a new Host
+  method `revealPath`: macOS `open -R` (selects the item in Finder), Windows
+  `explorer /select,<path>`, Linux opens the containing folder.
+
 ## [0.7.5] — 2026-12-26
 
 ### Fixed

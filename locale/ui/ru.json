@@ -135,5 +135,6 @@
   "workspace.unfavorite": "Убрать из избранного",
   "options.favoriteOnly": "Только избранные",
   "workspace.noFavorites": "Избранных рабочих пространств пока нет",
-  "options.favoriteOnlyOff": "Показать все рабочие пространства"
+  "options.favoriteOnlyOff": "Показать все рабочие пространства",
+  "files.revealFailed": "Не удалось показать путь"
 }

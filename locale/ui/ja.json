@@ -135,5 +135,6 @@
   "workspace.unfavorite": "お気に入りから削除",
   "options.favoriteOnly": "お気に入りのみ表示",
   "workspace.noFavorites": "お気に入りのワークスペースはまだありません",
-  "options.favoriteOnlyOff": "すべてのワークスペースを表示"
+  "options.favoriteOnlyOff": "すべてのワークスペースを表示",
+  "files.revealFailed": "ファイルマネージャーで表示できませんでした"
 }

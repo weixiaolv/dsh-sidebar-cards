@@ -135,5 +135,6 @@
   "workspace.unfavorite": "Quitar de favoritos",
   "options.favoriteOnly": "Solo favoritos",
   "workspace.noFavorites": "Aún no hay espacios de trabajo favoritos",
-  "options.favoriteOnlyOff": "Mostrar todos los espacios de trabajo"
+  "options.favoriteOnlyOff": "Mostrar todos los espacios de trabajo",
+  "files.revealFailed": "No se pudo mostrar la ruta"
 }

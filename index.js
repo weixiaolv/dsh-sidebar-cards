@@ -314,6 +314,29 @@ async function handleState(scope, request) {
       else await logHost('strings: served ' + String(count) + ' languages (' + String(Object.keys(languages).length) + ')')
       return reply(rpcId, { ok: true, value: { languages } })
     }
+    if (method === 'revealPath') {
+      const body = call.payload && typeof call.payload === 'object' ? call.payload : {}
+      const target = typeof body.path === 'string' ? body.path : ''
+      if (target === '') return reply(rpcId, refusal('bad-request', 'path is required'))
+      try {
+        await fs.lstat(target)
+      } catch (error) {
+        return reply(rpcId, refusal('not-found', describeError(error)))
+      }
+      try {
+        if (process.platform === 'darwin') {
+          // -R reveals and selects the item in Finder (works for files and folders).
+          await run('open', ['-R', target])
+        } else if (process.platform === 'win32') {
+          await run('explorer.exe', ['/select,' + target])
+        } else {
+          await run('xdg-open', [path.dirname(target)])
+        }
+        return reply(rpcId, { ok: true, value: {} })
+      } catch (error) {
+        return reply(rpcId, refusal('file-operation-failed', describeError(error)))
+      }
+    }
     if (method === 'openWithApp') {
       const body = call.payload && typeof call.payload === 'object' ? call.payload : {}
       const target = typeof body.path === 'string' ? body.path : ''

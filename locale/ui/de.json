@@ -135,5 +135,6 @@
   "workspace.unfavorite": "Aus Favoriten entfernen",
   "options.favoriteOnly": "Nur Favoriten",
   "workspace.noFavorites": "Noch keine favorisierten Arbeitsbereiche",
-  "options.favoriteOnlyOff": "Alle Arbeitsbereiche anzeigen"
+  "options.favoriteOnlyOff": "Alle Arbeitsbereiche anzeigen",
+  "files.revealFailed": "Pfad konnte nicht angezeigt werden"
 }

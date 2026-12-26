@@ -135,5 +135,6 @@
   "workspace.unfavorite": "Retirer des favoris",
   "options.favoriteOnly": "Favoris uniquement",
   "workspace.noFavorites": "Aucun espace de travail favori",
-  "options.favoriteOnlyOff": "Afficher tous les espaces de travail"
+  "options.favoriteOnlyOff": "Afficher tous les espaces de travail",
+  "files.revealFailed": "Impossible de révéler le chemin"
 }
