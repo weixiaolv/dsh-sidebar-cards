@@ -4,6 +4,18 @@ All notable changes to this plugin. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.0] — 2026-12-27
+
+### Added
+
+- Keyboard navigation in the project files tree:
+  - ↑/↓ move the cursor over every visible row (folders and files) and select it;
+  - → expands a closed folder, or steps into an open folder's first child;
+  - ← closes an open folder, or jumps to its parent (pressing ← again after closing);
+  - Enter / Space opens the file or toggles the folder;
+  - the cursor row is highlighted, scrolled into view and focused; rename inputs and
+    modified key combinations are left alone.
+
 ## [0.7.11] — 2026-12-26
 
 ### Changed

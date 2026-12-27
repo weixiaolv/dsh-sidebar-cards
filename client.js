@@ -1803,6 +1803,9 @@ function build(require) {
 			const [failure, setFailure] = React.useState(null)
 			const [selection, setSelection] = React.useState([])
 			const [anchor, setAnchor] = React.useState(null)
+			// Keyboard cursor: a visible row (file or folder). Follows clicks and the
+			// arrow keys; the selection stays the existing file selection for actions.
+			const [cursor, setCursor] = React.useState(null)
 			const [menu, setMenu] = React.useState(null)
 			const [notice, setNotice] = React.useState(null)
 			const [defaultApp, setDefaultApp] = React.useState(null)
@@ -2078,6 +2081,7 @@ function build(require) {
 				// left alone because it never changes the preview.
 				setSelection((current) => (current.length === 1 && current[0] === relativePath ? current : [relativePath]))
 				setAnchor(relativePath)
+				setCursor(relativePath)
 				scrollToRowRef.current(relativePath, 0)
 			}
 
@@ -2085,9 +2089,13 @@ function build(require) {
 			 * The row only exists after its folders finish loading, so the scroll is
 			 * retried for a few frames instead of being attempted once too early.
 			 */
+			React.useEffect(() => {
+				setCursor(null)
+			}, [workspacePath, activeSessionId])
+
 			const scrollToRow = (relativePath, attempt) => {
 				const deck = document.querySelector('[data-card="files"] [data-card-body]')
-				const row = deck === null ? null : Array.from(deck.querySelectorAll('[data-dsc-file]')).find((node) => node.getAttribute('data-dsc-file') === relativePath)
+				const row = deck === null ? null : Array.from(deck.querySelectorAll('[data-dsc-entry]')).find((node) => node.getAttribute('data-dsc-entry') === relativePath)
 				if (row !== null && row !== undefined) {
 					if (typeof row.scrollIntoView === 'function') row.scrollIntoView({ block: 'nearest' })
 					return
@@ -2776,6 +2784,8 @@ function build(require) {
 			const rows = []
 			// Visible files in display order, so Shift can select a range.
 			const visibleOrder = []
+			// Every visible row (folders included), in display order, for arrow keys.
+			const visibleRows = []
 			const walk = (path, depth, relative) => {
 				const node = dirs[path]
 				if (node === undefined) {
@@ -2816,6 +2826,7 @@ function build(require) {
 					const picked = isDir ? false : selection.indexOf(childRelative) !== -1
 					const renaming = editing !== null && editing.relative === childRelative
 					if (!isDir) visibleOrder.push(childRelative)
+					visibleRows.push({ relative: childRelative, isDir: isDir, open: open, name: entry.name })
 					rows.push(
 						h(
 							'div',
@@ -2824,8 +2835,10 @@ function build(require) {
 								className:
 									'dsc-row dsc-file-row' +
 									(picked ? ' dsc-selected' : '') +
+									(cursor === childRelative ? ' dsc-kbdrow' : '') +
 									(!isDir && stateNow.filesFollow !== false && previewPath === childRelative ? ' dsc-previewing' : ''),
 								'data-dsc-file': isDir ? undefined : childRelative,
+								'data-dsc-entry': childRelative,
 								style: { '--dsc-depth': String(depth * 10) + 'px' },
 								onContextMenu: (event) => entryMenu(event, childRelative, isDir, entry.name)
 							},
@@ -2877,6 +2890,7 @@ function build(require) {
 											type: 'button',
 											className: 'dsc-rowmain',
 											onClick: (event) => {
+												setCursor(childRelative)
 												if (isDir) {
 													toggleDir(childPath)
 													return
@@ -2924,6 +2938,93 @@ function build(require) {
 
 			const rootReady = workspacePath !== undefined && dirs[workspacePath] !== undefined && dirs[workspacePath].status === 'ready'
 			if (activeSessionId !== undefined && workspacePath !== undefined) walk(workspacePath, 0, '')
+
+			/** Put keyboard focus on the row's own button (also scrolls it into view). */
+			const focusRow = (relative) => {
+				let attempts = 0
+				const tryFocus = () => {
+					const deck = document.querySelector('[data-card="files"] [data-card-body]')
+					const node =
+						deck === null
+							? null
+							: Array.from(deck.querySelectorAll('[data-dsc-entry]')).find((element) => element.getAttribute('data-dsc-entry') === relative)
+					const button = node && node.querySelector ? node.querySelector('button') : null
+					if (button && typeof button.focus === 'function') {
+						try {
+							button.focus({ preventScroll: true })
+						} catch {
+							button.focus()
+						}
+						return
+					}
+					if (attempts < 12) {
+						attempts += 1
+						setTimeout(tryFocus, 60)
+					}
+				}
+				tryFocus()
+			}
+
+			/** Make a visible row the keyboard cursor and mirror it in the selection. */
+			const moveCursorTo = (row) => {
+				if (row === undefined) return
+				setCursor(row.relative)
+				setAnchor(row.relative)
+				if (row.isDir) setSelection((current) => (current.length === 0 ? current : []))
+				else setSelection([row.relative])
+				scrollToRowRef.current(row.relative, 0)
+				focusRow(row.relative)
+			}
+
+			/**
+			 * Tree keyboard navigation, the same model as a file explorer:
+			 *   ↑/↓  previous / next visible row (file or folder)
+			 *   →    expand a closed folder, or step into an open one
+			 *   ←    close an open folder, otherwise go to its parent folder
+			 *   Enter / Space  open the file (preview) or toggle the folder
+			 */
+			const onTreeKeyDown = (event) => {
+				if (editing !== null || event.altKey || event.ctrlKey || event.metaKey) return
+				const index = visibleRows.findIndex((row) => row.relative === cursor)
+				const row = index === -1 ? undefined : visibleRows[index]
+				if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+					const step = event.key === 'ArrowDown' ? 1 : -1
+					const target = index === -1 ? (step > 0 ? 0 : visibleRows.length - 1) : Math.max(0, Math.min(visibleRows.length - 1, index + step))
+					if (target === index || visibleRows[target] === undefined) return
+					event.preventDefault()
+					moveCursorTo(visibleRows[target])
+					return
+				}
+				if (row === undefined) return
+				if (event.key === 'ArrowRight') {
+					event.preventDefault()
+					if (!row.isDir) return
+					if (!row.open) {
+						toggleDir(workspacePath + '/' + row.relative)
+						return
+					}
+					const child = visibleRows[index + 1]
+					if (child !== undefined && child.relative.indexOf(row.relative + '/') === 0) moveCursorTo(child)
+					return
+				}
+				if (event.key === 'ArrowLeft') {
+					event.preventDefault()
+					if (row.isDir && row.open) {
+						toggleDir(workspacePath + '/' + row.relative)
+						return
+					}
+					if (row.relative.indexOf('/') === -1) return
+					const parent = row.relative.slice(0, row.relative.lastIndexOf('/'))
+					const parentRow = visibleRows.find((entry) => entry.relative === parent)
+					if (parentRow !== undefined) moveCursorTo(parentRow)
+					return
+				}
+				if (event.key === 'Enter' || event.key === ' ') {
+					event.preventDefault()
+					if (row.isDir) toggleDir(workspacePath + '/' + row.relative)
+					else openFile(row.relative)
+				}
+			}
 
 			const open = stateNow.filesCollapsed !== true
 			return h(
@@ -2992,7 +3093,11 @@ function build(require) {
 				open
 					? h(
 							'div',
-							{ className: 'dsc-cardbody dsc-filesbody', 'data-card-body': true },
+							{
+								className: 'dsc-cardbody dsc-filesbody',
+								'data-card-body': true,
+								onKeyDown: onTreeKeyDown
+							},
 							activeSessionId === undefined || workspacePath === undefined
 								? h('div', { className: 'dsc-empty dsc-empty-block' }, t('files.noSession'))
 								: [
@@ -4501,6 +4606,7 @@ function build(require) {
    (the pointer is here). The open Session, the Workspace that holds it and the
    open panel all use it. */
 .dsc-selected{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--dsw-alias-brand-primary) 10%,transparent);background:color-mix(in srgb,var(--dsw-alias-label-primary) 1%,transparent)}
+.dsc-file-row.dsc-kbdrow{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--dsw-alias-brand-primary) 24%,transparent)}
 .dsc-selected .dsc-rowlabel{color:var(--dsw-alias-label-primary)}
 .dsc-ws-active .dsc-rowlabel{color:var(--dsw-alias-label-primary)}
 .dsc-ws-active .dsc-folder{color:var(--dsw-alias-brand-primary)}
