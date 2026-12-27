@@ -1,6 +1,6 @@
 {
   "name": "dsh-sidebar-cards",
-  "version": "0.8.3",
+  "version": "0.8.4",
   "description": "Card-style left sidebar: workspace and session management, plugin management, and project file management.",
   "type": "module",
   "main": "index.js",
@@ -34,7 +34,7 @@
     "dsh": ">=0.2.2-rc.5"
   },
   "peerDependencies": {
-    "@deepseek-ai/dsh-client-ui-primitives": ">=0.2.2-rc.5 <0.4.0-0",
+    "@deepseek-ai/dsh-client-ui-primitives": ">=0.2.2-rc.5 <0.5.0-0",
     "react": "^18.2.0"
   },
   "exports": {
