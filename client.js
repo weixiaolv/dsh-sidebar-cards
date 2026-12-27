@@ -3019,11 +3019,10 @@ function build(require) {
 					if (parentRow !== undefined) moveCursorTo(parentRow)
 					return
 				}
-				if (event.key === 'Enter' || event.key === ' ') {
-					event.preventDefault()
-					if (row.isDir) toggleDir(workspacePath + '/' + row.relative)
-					else openFile(row.relative)
-				}
+				// Enter / Space are left to the focused row button: every move puts DOM
+				// focus on the cursor row, and native button activation already opens a
+				// file (select + preview) or toggles a folder. Intercepting them here
+				// would make a Tab-focused button act on a stale cursor row.
 			}
 
 			const open = stateNow.filesCollapsed !== true

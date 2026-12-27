@@ -4,6 +4,15 @@ All notable changes to this plugin. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.1] — 2026-12-27
+
+### Fixed
+
+- Enter / Space in the files tree are left to the focused row button: arrow keys
+  move DOM focus with the cursor, so plain button activation opens the right file
+  (or toggles the right folder) even after tabbing. Intercepting them could act
+  on a cursor row that no longer matched the focus.
+
 ## [0.8.0] — 2026-12-27
 
 ### Added
