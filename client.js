@@ -1909,7 +1909,7 @@ function build(require) {
 					try {
 						const remote = safeService('remote') || (ctxRef && ctxRef.remote)
 						call = remote && remote.workspaceFiles && typeof remote.workspaceFiles.list === 'function'
-							? remote.workspaceFiles.list(activeSessionId, path, new AbortController().signal)
+							? listDirectory(remote, activeSessionId, path, new AbortController().signal)
 							: Promise.resolve({ ok: false, error: { message: 'workspaceFiles is unavailable' } })
 					} catch (error) {
 						call = Promise.reject(error)
@@ -2139,7 +2139,7 @@ function build(require) {
 					return Promise.resolve({ ok: false, error: { message: 'workspaceFiles is unavailable' } })
 				}
 				try {
-					return Promise.resolve(remote.workspaceFiles.list(activeSessionId, path, new AbortController().signal))
+					return listDirectory(remote, activeSessionId, path, new AbortController().signal)
 				} catch (error) {
 					return Promise.resolve({ ok: false, error: { message: describe(error) } })
 				}
@@ -2239,7 +2239,18 @@ function build(require) {
 					try {
 						stream = remote.$stream({
 							name: 'sidebar-cards: ' + path,
-							open: (lifetime) => remote.workspaceFiles.changes(activeSessionId, path, lifetime),
+							open: (lifetime) => {
+								try {
+									return remote.workspaceFiles.changes(activeSessionId, { path }, lifetime)
+								} catch (error) {
+									// 0.4.0's location object is refused by older builds — try the
+									// legacy string shape once.
+									if (String(error && error.message).indexOf('boundary validation') !== -1) {
+										return remote.workspaceFiles.changes(activeSessionId, path, lifetime)
+									}
+									throw error
+								}
+							},
 							ended: () => new Error('directory watch ended: ' + path)
 						})
 					} catch {
@@ -2387,6 +2398,23 @@ function build(require) {
 							silentRefresh()
 						})
 					}
+				})
+			}
+
+			/**
+			 * DSH 0.4.0 made the workspaceFiles methods take a `WorkspaceLocation`
+			 * object instead of a bare path string. Older builds expect the string, so
+			 * a validation refusal is retried once with the old shape.
+			 */
+			const listDirectory = (remote, sessionId, path, signal) => {
+				const invoke = (location) =>
+					Promise.resolve().then(() => remote.workspaceFiles.list(sessionId, location, signal))
+				return invoke({ path }).then((result) => {
+					if (result && result.ok !== true) {
+						const message = result.error && result.error.message ? String(result.error.message) : ''
+						if (message.indexOf('boundary validation') !== -1) return invoke(path)
+					}
+					return result
 				})
 			}
 

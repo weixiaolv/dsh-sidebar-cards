@@ -4,6 +4,16 @@ All notable changes to this plugin. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.3] — 2026-12-28
+
+### Fixed
+
+- DSH 0.4.0 moved `workspaceFiles.list` / `changes` to a `WorkspaceLocation`
+  object argument: "read folder failed — wire field location failed boundary
+  validation". The Files card now calls
+  `list(sessionId, { path }, signal)` and `changes(sessionId, { path }, signal)`,
+  with a retry using the old string shape when an older build refuses it.
+
 ## [0.8.2] — 2026-12-27
 
 ### Fixed
