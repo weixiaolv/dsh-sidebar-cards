@@ -3297,6 +3297,10 @@ function build(require) {
 					.then((workspace) => {
 						if (!workspace) return
 						if (categoryId && categoryId !== UNASSIGNED) assignWorkspace(workspace.workspaceId, categoryId)
+						// A new workspace is never a favorite: leave the favorites-only view so it
+						// is visible, then switch to the project that was just created.
+						if (getState().favoriteOnly === true) setState({ favoriteOnly: false })
+						if (typeof actions.openWorkspace === 'function') actions.openWorkspace(workspace.workspaceId)
 					})
 					.catch(fail)
 			}
@@ -4834,6 +4838,21 @@ html.dsc-on [class*="panelList"],html.dsc-on [data-sidebar-scrollport] > nav{dis
 					const uiWorkspace = safeService('uiWorkspace')
 					if (uiWorkspace && typeof uiWorkspace.startSession === 'function') {
 						uiWorkspace.startSession(workspaceId)
+					}
+				},
+				/** Switch the main view to a workspace (same as picking it natively). */
+				openWorkspace(workspaceId) {
+					const uiWorkspace = safeService('uiWorkspace')
+					try {
+						if (uiWorkspace && typeof uiWorkspace.openWorkspace === 'function') {
+							Promise.resolve(uiWorkspace.openWorkspace(workspaceId)).catch(() => {})
+							return
+						}
+						// Older builds have no openWorkspace: starting a session in it is
+						// the closest equivalent.
+						if (uiWorkspace && typeof uiWorkspace.startSession === 'function') uiWorkspace.startSession(workspaceId)
+					} catch {
+						/* switching is best-effort; the workspace itself was created */
 					}
 				},
 				createWorkspace() {

@@ -4,6 +4,14 @@ All notable changes to this plugin. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.2] — 2026-12-27
+
+### Fixed
+
+- Creating a workspace while "Favorites only" is on no longer loses it: the filter
+  turns off automatically, and the new workspace is opened right away
+  (`uiWorkspace.openWorkspace`; falls back to `startSession` on older builds).
+
 ## [0.8.1] — 2026-12-27
 
 ### Fixed
