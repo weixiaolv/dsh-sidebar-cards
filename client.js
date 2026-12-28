@@ -172,8 +172,13 @@ function build(require) {
 			"usage.project": "This project",
 			"usage.session": "This session",
 			"usage.last": "Last exchange",
-			"usage.scopeHint": "Sessions active in the selected window",
-			"usage.priceNote": "Cost estimate at DeepSeek Flash list price",
+			"usage.off": "Off-peak",
+			"usage.peak": "Peak",
+			"usage.calcFailed": "Could not read the usage data",
+			"usage.calculating": "Calculating…",
+			"usage.progress": "Calculating… {done}/{total}",
+			"usage.scopeHint": "Usage recorded in the selected time window",
+			"usage.priceNote": "Cost estimate at DeepSeek Flash list price (peak full price / off-peak half price)",
 			"options.cards": "Cards",
 			"options.cardPlugins": "Plugins card",
 			"options.cardFiles": "Project files card",
@@ -4312,11 +4317,24 @@ function build(require) {
 
 		const USAGE_DAYS = [1, 3, 7, 30]
 
+		/** Total tokens across both price halves. */
+		function usageBucketTokens(bucket) {
+			if (!bucket) return 0
+			return usageTokens(bucket.peak || usageEmpty()) + usageTokens(bucket.off || usageEmpty())
+		}
+
+		/** Cost: peak list price, off-peak is half price (DeepSeek official rule). */
+		function usageBucketCost(bucket) {
+			if (!bucket) return 0
+			return usageCost(bucket.peak || usageEmpty()) + usageCost(bucket.off || usageEmpty()) * 0.5
+		}
+
 		function UsageCard(props) {
 			const stateNow = useStateTick()
 			const wsSnap = useStoreSnapshot(props.workspacesStore) || {}
 			const sSnap = useStoreSnapshot(props.sessionsStore) || {}
-			const [lastUsage, setLastUsage] = React.useState(null)
+			const [usage, setUsage] = React.useState(null)
+			const [reload, setReload] = React.useState(0)
 
 			const activeSessionId = React.useMemo(() => {
 				const byId = sSnap.byId || {}
@@ -4339,106 +4357,78 @@ function build(require) {
 			}
 
 			const days = stateNow.usageDays || 1
-			const cutoff = Date.now() - days * 86400000
-			const byId = sSnap.byId || {}
-			const usageValueOf = (summary) => {
-				if (summary === null || summary === undefined) return undefined
-				const fromValue = summary.projectionValues ? summary.projectionValues.tokenUsage : undefined
-				if (fromValue !== undefined) return fromValue
-				const stores = sSnap.projectionsBySession
-				const store = stores ? stores[summary.id] : undefined
-				return store && store.values ? store.values.tokenUsage : undefined
-			}
+			const projectPath = activeWorkspace && typeof activeWorkspace.path === 'string' ? activeWorkspace.path : ''
 
-			const rows = (sSnap.ids || []).map((id) => byId[id]).filter((row) => row !== undefined && row.blank !== true)
-			const activeRows = rows.filter((row) => (timeOf(row.updatedAt) || 0) >= cutoff)
-
-			let all = usageEmpty()
-			for (const row of activeRows) all = usageAdd(all, usageValueOf(row))
-
-			let project = usageEmpty()
-			if (activeWorkspace !== undefined) {
-				const ids = activeWorkspace.sessionIds || []
-				for (const id of ids) {
-					const row = byId[id]
-					if (row === undefined || row.blank === true) continue
-					if ((timeOf(row.updatedAt) || 0) < cutoff) continue
-					project = usageAdd(project, usageValueOf(row))
-				}
-			}
-
-			const activeRow = activeSessionId === undefined ? undefined : byId[activeSessionId]
-			const session = usageAdd(usageEmpty(), usageValueOf(activeRow))
-
-			const updatedAt = activeRow === undefined ? undefined : activeRow.updatedAt
-			const usageStamp = activeRow === undefined ? '' : JSON.stringify(usageValueOf(activeRow) || null)
-
+			// Ask the Host for the aggregate. Its first answer may be a progress
+			// counter while it scans the session logs; poll until it is ready.
 			React.useEffect(() => {
-				if (activeSessionId === undefined) {
-					setLastUsage(null)
-					return undefined
-				}
 				let cancelled = false
-				const controller = new AbortController()
-				const run = async () => {
-					try {
-						const remote = safeService('remote')
-						if (!remote || !remote.session || typeof remote.session.events !== 'function') {
-							if (!cancelled) setLastUsage(null)
-							return
-						}
-						let beforeSeq
-						let sum = usageEmpty()
-						let found = false
-						for (let page = 0; page < 6; page += 1) {
-							const request = { address: { kind: 'session', sessionId: activeSessionId }, maxMessages: 200 }
-							if (beforeSeq !== undefined) request.beforeSeq = beforeSeq
-							const result = await remote.session.events(request, controller.signal)
-							if (!result || result.ok !== true) break
+				let timer = null
+				const tick = () => {
+					hostCallRaw('usageStats', {
+						days,
+						activeSessionId: activeSessionId === undefined ? '' : activeSessionId,
+						projectPath
+					})
+						.then((result) => {
+							if (cancelled) return
+							if (result === null || result.ok !== true) {
+								setUsage({ ready: false, error: true })
+								return
+							}
 							const value = result.value || {}
-							const records = Array.isArray(value.records) ? value.records : []
-							const events = records.map((record) => record && record.event).filter(Boolean)
-							let boundary = -1
-							for (let index = events.length - 1; index >= 0; index -= 1) {
-								if (events[index].type === 'turn/start') {
-									boundary = index
-									break
-								}
+							if (value.ready === true) {
+								setUsage(value)
+								return
 							}
-							if (boundary !== -1) {
-								for (let index = boundary; index < events.length; index += 1) sum = usageEventAdd(sum, events[index])
-								found = true
-								break
-							}
-							for (const event of events) sum = usageEventAdd(sum, event)
-							if (!value.hasMore || events.length === 0) break
-							beforeSeq = events[0].seq
-						}
-						if (!cancelled) setLastUsage(found || usageTokens(sum) > 0 ? sum : null)
-					} catch {
-						/* leave the last exchange as "—" when the log cannot be read */
-					}
+							setUsage({ ready: false, progress: value.progress || null })
+							timer = setTimeout(tick, 900)
+						})
+						.catch(() => {
+							if (!cancelled) setUsage({ ready: false, error: true })
+						})
 				}
-				run()
+				setUsage(null)
+				tick()
 				return () => {
 					cancelled = true
-					controller.abort()
+					if (timer !== null) clearTimeout(timer)
 				}
-			}, [activeSessionId, updatedAt, usageStamp])
+			}, [days, activeSessionId, projectPath, reload])
+
+			const ready = usage !== null && usage.ready === true
+			const progress = usage && usage.progress ? usage.progress : null
+			const busyText =
+				progress && typeof progress.total === 'number' && progress.total > 0
+					? tf('usage.progress', { done: Math.min(progress.done || 0, progress.total), total: progress.total })
+					: usage && usage.error === true
+						? t('usage.calcFailed')
+						: t('usage.calculating')
 
 			const open = stateNow.usageCollapsed !== true
-			const line = (label, value, hint) =>
+			const line = (label, bucket) =>
 				h(
 					'div',
-					{ className: 'dsc-usagerow', title: hint },
+					{ className: 'dsc-usagerow' },
 					h('span', { className: 'dsc-usagelabel' }, label),
 					h(
 						'span',
 						{ className: 'dsc-usagevalue' },
-						h('span', { className: 'dsc-usagetokens' }, formatUsageTokens(usageTokens(value))),
-						h('span', { className: 'dsc-usagecost' }, formatUsageCost(usageCost(value)))
+						h('span', { className: 'dsc-usagetokens' }, formatUsageTokens(usageBucketTokens(bucket))),
+						h(
+							'span',
+							{ className: 'dsc-usagecost', title: bucketCostTitle(bucket) },
+							formatUsageCost(usageBucketCost(bucket))
+						)
 					)
 				)
+
+			const bucketCostTitle = (bucket) => {
+				if (!bucket) return undefined
+				const peak = usageCost(bucket.peak || usageEmpty())
+				const off = usageCost(bucket.off || usageEmpty()) * 0.5
+				return t('usage.peak') + ' ' + formatUsageCost(peak) + ' · ' + t('usage.off') + ' ' + formatUsageCost(off)
+			}
 
 			return h(
 				'div',
@@ -4447,12 +4437,20 @@ function build(require) {
 					className: 'dsc-card dsc-usagecard' + (open ? '' : ' dsc-usagecard-collapsed'),
 					style: open ? props.style : undefined
 				},
-				h(CardHeader, {
-					title: t('card.usage'),
-					open,
-					onToggle: () => setState({ usageCollapsed: open }),
-					drag: props.drag
-				}),
+				h(
+					CardHeader,
+					{
+						title: t('card.usage'),
+						open,
+						onToggle: () => setState({ usageCollapsed: open }),
+						drag: props.drag
+					},
+					h(IconButton, {
+						name: 'reload',
+						label: t('files.reload'),
+						onClick: () => setReload((value) => value + 1)
+					})
+				),
 				open
 					? h(
 							'div',
@@ -4467,16 +4465,23 @@ function build(require) {
 											key: String(option),
 											type: 'button',
 											className: 'dsc-usagechip' + (days === option ? ' dsc-usagechip-on' : ''),
-											onClick: () => setState({ usageDays: option })
+											onClick: () => {
+												if (days === option) setReload((value) => value + 1)
+												else setState({ usageDays: option })
+											}
 										},
 										tf('usage.days', { n: option })
 									)
 								)
 							),
-							line(t('usage.all'), all, t('usage.scopeHint')),
-							line(t('usage.project'), project, t('usage.scopeHint')),
-							line(t('usage.session'), session),
-							line(t('usage.last'), lastUsage || usageEmpty()),
+							ready
+								? [
+										line(t('usage.all'), usage.all),
+										line(t('usage.project'), usage.project),
+										line(t('usage.session'), usage.session),
+										line(t('usage.last'), usage.last)
+									]
+								: h('div', { className: 'dsc-usagebusy' }, busyText),
 							h('div', { className: 'dsc-usageprice' }, t('usage.priceNote'))
 						)
 					: null
@@ -5515,6 +5520,8 @@ html.dsc-on [class*="panelList"],html.dsc-on [data-sidebar-scrollport] > nav{dis
 			usageEventAdd: usageEventAdd,
 			usageTokens: usageTokens,
 			usageCost: usageCost,
+			usageBucketTokens: usageBucketTokens,
+			usageBucketCost: usageBucketCost,
 			formatUsageTokens: formatUsageTokens,
 			getState: getState,
 			setState: setState

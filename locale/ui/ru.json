@@ -144,10 +144,15 @@
   "usage.project": "Этот проект",
   "usage.session": "Эта сессия",
   "usage.last": "Последний обмен",
-  "usage.scopeHint": "Сессии, активные в выбранный период",
-  "usage.priceNote": "Оценка стоимости по тарифам DeepSeek Flash",
+  "usage.scopeHint": "Использование за выбранный период",
+  "usage.priceNote": "Оценка стоимости по тарифам DeepSeek Flash (пик — полная цена, вне пика — половина)",
   "options.cards": "Карточки",
   "options.cardPlugins": "Карточка плагинов",
   "options.cardFiles": "Карточка файлов проекта",
-  "options.cardUsage": "Карточка расхода"
+  "options.cardUsage": "Карточка расхода",
+  "usage.progress": "Расчёт… {done}/{total}",
+  "usage.calculating": "Расчёт…",
+  "usage.calcFailed": "Не удалось прочитать данные об использовании",
+  "usage.peak": "Пик",
+  "usage.off": "Вне пика"
 }

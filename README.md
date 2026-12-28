@@ -18,8 +18,9 @@ plugin management, and project file management — all in one column.
 - **Keyboard navigation** — in the Files card, ↑/↓ move between rows, → expands a folder
   or enters it, ← closes it or goes to the parent folder, and Enter opens the preview.
 - **Usage card (optional, off by default)** — switch it on in Workspaces → view options →
-  *Cards*. Pick 1 / 3 / 7 / 30 days and see token totals plus an estimated cost for all
-  projects, this project, this session, and this session's last exchange.
+  *Cards*. Pick 1 / 3 / 7 / 30 days and see token totals plus an estimated cost (DeepSeek Flash
+  list price, peak full price / off-peak half price) for all projects, this project, this
+  session, and this session's last exchange.
 - **Optional cards & order** — the Plugins and Project files cards can be turned off from
   the same *Cards* section (both default on). Drag the grip at the left of any card header
   to reorder the cards; the order is remembered.

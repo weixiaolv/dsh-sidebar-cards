@@ -144,10 +144,15 @@
   "usage.project": "This project",
   "usage.session": "This session",
   "usage.last": "Last exchange",
-  "usage.scopeHint": "Sessions active in the selected window",
-  "usage.priceNote": "Cost estimate at DeepSeek Flash list price",
+  "usage.scopeHint": "Usage recorded in the selected time window",
+  "usage.priceNote": "Cost estimate at DeepSeek Flash list price (peak full price / off-peak half price)",
   "options.cards": "Cards",
   "options.cardPlugins": "Plugins card",
   "options.cardFiles": "Project files card",
-  "options.cardUsage": "Usage card"
+  "options.cardUsage": "Usage card",
+  "usage.progress": "Calculating… {done}/{total}",
+  "usage.calculating": "Calculating…",
+  "usage.calcFailed": "Could not read the usage data",
+  "usage.peak": "Peak",
+  "usage.off": "Off-peak"
 }

@@ -144,10 +144,15 @@
   "usage.project": "Este proyecto",
   "usage.session": "Esta sesión",
   "usage.last": "Último intercambio",
-  "usage.scopeHint": "Sesiones activas en el periodo elegido",
-  "usage.priceNote": "Coste estimado según la tarifa de DeepSeek Flash",
+  "usage.scopeHint": "Uso registrado en el periodo elegido",
+  "usage.priceNote": "Coste estimado según la tarifa de DeepSeek Flash (punta tarifa completa / valle mitad)",
   "options.cards": "Tarjetas",
   "options.cardPlugins": "Tarjeta de plugins",
   "options.cardFiles": "Tarjeta de archivos del proyecto",
-  "options.cardUsage": "Tarjeta de consumo"
+  "options.cardUsage": "Tarjeta de consumo",
+  "usage.progress": "Calculando… {done}/{total}",
+  "usage.calculating": "Calculando…",
+  "usage.calcFailed": "No se pudieron leer los datos de uso",
+  "usage.peak": "Punta",
+  "usage.off": "Valle"
 }

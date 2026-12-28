@@ -17,6 +17,7 @@
 
 import { execFile } from 'node:child_process'
 import { promises as fs } from 'node:fs'
+import zlib from 'node:zlib'
 import os from 'node:os'
 import path from 'node:path'
 import { promisify } from 'node:util'
@@ -254,6 +255,287 @@ async function writeState(raw) {
 
 /* ------------------------------------------------------------------- route */
 
+/* ------------------------------------------------------------- usage stats */
+
+// The Usage card needs token counts by time — peak vs off-peak. DSH's own
+// projection only holds a session-lifetime total, so the Host reads the durable
+// session logs itself, keeps an incremental cache, and serves the aggregate.
+const USAGE_CACHE_FILE = path.join(STATE_DIR, 'usage-cache.json')
+const USAGE_CACHE_VERSION = 1
+const USAGE_KEEP_DAYS = 40
+const USAGE_MAX_DAYS = 365
+const USAGE_LOCALE_SESSIONS = [
+  process.env.DSC_SESSIONS_DIR,
+  process.env.DSH_HOME ? path.join(process.env.DSH_HOME, 'sessions') : null,
+  path.join(os.homedir(), '.dsh', 'sessions')
+].filter(Boolean)
+const zstdDecompress = typeof zlib.zstdDecompress === 'function' ? promisify(zlib.zstdDecompress) : null
+
+function usageZeroNumbers() {
+  return { uncached: 0, cacheRead: 0, cacheWrite: 0, output: 0 }
+}
+
+function usageZeroBucket() {
+  return { peak: usageZeroNumbers(), off: usageZeroNumbers() }
+}
+
+function usageAddNumbers(target, source) {
+  target.uncached += Number(source.uncached) || 0
+  target.cacheRead += Number(source.cacheRead) || 0
+  target.cacheWrite += Number(source.cacheWrite) || 0
+  target.output += Number(source.output) || 0
+}
+
+function usageAddBucket(target, source) {
+  if (!source || typeof source !== 'object') return
+  if (source.peak) usageAddNumbers(target.peak, source.peak)
+  if (source.off) usageAddNumbers(target.off, source.off)
+}
+
+/** Beijing time: Mon-Fri 09:00-12:00 and 14:00-18:00 are peak; everything else
+ *  and weekends are off-peak half price. Statutory holidays are not in the
+ *  rule (the log has no holiday calendar), so a weekday holiday is counted as
+ *  peak — an over-estimate, never an under-estimate. */
+function usageTimeIsPeak(ms) {
+  if (typeof ms !== 'number' || !Number.isFinite(ms)) return true
+  const local = new Date(ms + 8 * 3600 * 1000)
+  const weekday = local.getUTCDay()
+  if (weekday === 0 || weekday === 6) return false
+  const hour = local.getUTCHours()
+  return (hour >= 9 && hour < 12) || (hour >= 14 && hour < 18)
+}
+
+function usageTimeKey(ms) {
+  // hour bucket in Beijing time, e.g. 2026-12-28T19
+  return new Date(ms + 8 * 3600 * 1000).toISOString().slice(0, 13)
+}
+
+function usageEventIntoBucket(bucket, usage, time) {
+  if (!bucket || !usage || typeof usage !== 'object') return
+  const dest = usageTimeIsPeak(time) ? bucket.peak : bucket.off
+  dest.uncached += Number(usage.inputTokens) || 0
+  dest.cacheRead += Number(usage.cacheReadTokens) || 0
+  dest.cacheWrite += Number(usage.cacheWriteTokens) || 0
+  dest.output += Number(usage.outputTokens) || 0
+}
+
+let usageCache = null
+let usageScan = null
+let usageScanPromise = null
+
+async function loadUsageCacheFile() {
+  try {
+    const raw = JSON.parse(await fs.readFile(USAGE_CACHE_FILE, 'utf8'))
+    if (raw && raw.version === USAGE_CACHE_VERSION && raw.sessions && typeof raw.sessions === 'object') {
+      return raw
+    }
+  } catch (error) {
+    if (!(error && error.code === 'ENOENT')) await logHost('usage: cache unreadable: ' + describeError(error))
+  }
+  return { version: USAGE_CACHE_VERSION, updatedAt: 0, sessions: {} }
+}
+
+async function ensureUsageCache() {
+  if (usageCache === null) usageCache = await loadUsageCacheFile()
+  return usageCache
+}
+
+async function writeUsageCacheFile(cache) {
+  try {
+    await fs.mkdir(STATE_DIR, { recursive: true })
+    const tmp = USAGE_CACHE_FILE + '.tmp-' + process.pid
+    await fs.writeFile(tmp, JSON.stringify(cache), 'utf8')
+    await fs.rename(tmp, USAGE_CACHE_FILE)
+  } catch (error) {
+    await logHost('usage: cache write failed: ' + describeError(error))
+  }
+}
+
+/** Every `session.v4.jsonl.zstd` below the DSH sessions root. */
+async function listUsageFiles() {
+  const files = []
+  for (const root of USAGE_LOCALE_SESSIONS) {
+    let rootStat = null
+    try {
+      rootStat = await fs.stat(root)
+    } catch {
+      continue
+    }
+    if (!rootStat.isDirectory()) continue
+    const walk = async (dir) => {
+      let entries
+      try {
+        entries = await fs.readdir(dir, { withFileTypes: true })
+      } catch {
+        return
+      }
+      for (const entry of entries) {
+        const full = path.join(dir, entry.name)
+        if (entry.isDirectory()) {
+          await walk(full)
+        } else if (entry.isFile() && entry.name === 'session.v4.jsonl.zstd') {
+          try {
+            const stat = await fs.stat(full)
+            files.push({ path: full, id: path.basename(path.dirname(full)), size: stat.size, mtimeMs: stat.mtimeMs })
+          } catch {
+            /* a session directory that vanished mid-walk */
+          }
+        }
+      }
+    }
+    await walk(root)
+    break
+  }
+  return files
+}
+
+function usageFileIsStale(file) {
+  const record = usageCache && usageCache.sessions[file.id]
+  return (
+    !record ||
+    record.size !== file.size ||
+    record.mtimeMs !== file.mtimeMs ||
+    (record.path !== undefined && record.path !== file.path)
+  )
+}
+
+/** Parse one changed session file and add its new usage to the cache record. */
+async function scanOneUsageFile(cache, file) {
+  let record = cache.sessions[file.id]
+  let restart = !record || record.size > file.size || (record.path !== undefined && record.path !== file.path)
+  if (restart) {
+    record = { size: 0, mtimeMs: 0, lastSeq: -1, cwd: '', days: {}, turn: usageZeroBucket(), path: file.path }
+    cache.sessions[file.id] = record
+  }
+  if (typeof zstdDecompress !== 'function') throw new Error('this Node build has no zstd support')
+  const compressed = await fs.readFile(file.path)
+  const text = (await zstdDecompress(compressed)).toString('utf8')
+  const lines = text.split('\n')
+  const lastSeq = typeof record.lastSeq === 'number' ? record.lastSeq : -1
+  let maxSeq = lastSeq
+  let turn = record.turn && record.turn.peak ? record.turn : usageZeroBucket()
+  const days = record.days && typeof record.days === 'object' ? record.days : {}
+  let cwd = typeof record.cwd === 'string' ? record.cwd : ''
+  for (let index = 0; index < lines.length; index += 1) {
+    const line = lines[index]
+    if (line === '') continue
+    if (index === 0) {
+      if (line.indexOf('"type":"session"') !== -1) {
+        try {
+          const header = JSON.parse(line)
+          if (typeof header.cwd === 'string') cwd = header.cwd
+        } catch {
+          /* a damaged header does not stop the scan */
+        }
+      }
+      continue
+    }
+    if (line.indexOf('"assistant/message"') === -1 && line.indexOf('"turn/start"') === -1) continue
+    let event
+    try {
+      event = JSON.parse(line)
+    } catch {
+      continue
+    }
+    const seq = typeof event.seq === 'number' ? event.seq : -1
+    if (seq <= lastSeq) continue
+    if (seq > maxSeq) maxSeq = seq
+    if (event.type === 'turn/start') {
+      turn = usageZeroBucket()
+    } else if (event.type === 'assistant/message') {
+      const usage = event.data && typeof event.data === 'object' ? event.data.usage : undefined
+      if (!usage) continue
+      const key = usageTimeKey(event.time)
+      if (!days[key] || !days[key].peak) days[key] = usageZeroBucket()
+      usageEventIntoBucket(days[key], usage, event.time)
+      usageEventIntoBucket(turn, usage, event.time)
+    }
+  }
+  const keepFrom = usageTimeKey(Date.now() - USAGE_KEEP_DAYS * 86400000)
+  for (const key of Object.keys(days)) if (key < keepFrom) delete days[key]
+  record.lastSeq = maxSeq
+  record.size = file.size
+  record.mtimeMs = file.mtimeMs
+  record.path = file.path
+  record.cwd = cwd
+  record.days = days
+  record.turn = turn
+}
+
+function startUsageScan(stale) {
+  if (usageScan !== null && usageScan.running) return
+  usageScan = { running: true, total: stale.length, done: 0, startedAt: Date.now() }
+  const cache = usageCache
+  usageScanPromise = (async () => {
+    try {
+      for (const file of stale) {
+        try {
+          await scanOneUsageFile(cache, file)
+        } catch (error) {
+          await logHost('usage: ' + file.path + ': ' + describeError(error))
+        }
+        usageScan.done += 1
+      }
+      cache.updatedAt = Date.now()
+      await writeUsageCacheFile(cache)
+    } finally {
+      if (usageScan !== null) {
+        usageScan.running = false
+        usageScan.finishedAt = Date.now()
+      }
+    }
+  })().catch(() => {})
+}
+
+function usagePathOf(value) {
+  return String(value || '')
+    .replace(/\\/g, '/')
+    .replace(/\/+$/, '')
+}
+
+function usageAggregate(cache, options) {
+  const days = options.days
+  const startKey = usageTimeKey(Date.now() - days * 86400000)
+  const all = usageZeroBucket()
+  const project = usageZeroBucket()
+  const session = usageZeroBucket()
+  const last = usageZeroBucket()
+  const projectPath = usagePathOf(options.projectPath)
+  for (const [id, record] of Object.entries(cache.sessions)) {
+    let daySum = usageZeroBucket()
+    for (const [key, bucket] of Object.entries(record.days || {})) {
+      if (key >= startKey) usageAddBucket(daySum, bucket)
+    }
+    usageAddBucket(all, daySum)
+    if (projectPath !== '' && usagePathOf(record.cwd) === projectPath) usageAddBucket(project, daySum)
+    if (id === options.activeSessionId) {
+      usageAddBucket(session, daySum)
+      usageAddBucket(last, record.turn || usageZeroBucket())
+    }
+  }
+  return { ready: true, days, generatedAt: cache.updatedAt, all, project, session, last }
+}
+
+async function usageStatsFor(body) {
+  await ensureUsageCache()
+  const days = Math.min(USAGE_MAX_DAYS, Math.max(1, Math.round(Number(body && body.days) || 1)))
+  if (usageScan !== null && usageScan.running) {
+    return { ready: false, progress: { done: usageScan.done, total: usageScan.total } }
+  }
+  const files = await listUsageFiles()
+  const stale = files.filter(usageFileIsStale)
+  if (stale.length > 0) {
+    startUsageScan(stale)
+    return { ready: false, progress: { done: 0, total: stale.length } }
+  }
+  const options = {
+    days,
+    activeSessionId: typeof body.activeSessionId === 'string' ? body.activeSessionId : '',
+    projectPath: typeof body.projectPath === 'string' ? body.projectPath : ''
+  }
+  return usageAggregate(usageCache, options)
+}
+
 async function handleState(scope, request) {
   if (!isOwnRequest(request)) {
     await logHost(`refused: ${request.method} host=${request.headers.get('host')}`)
@@ -317,6 +599,11 @@ async function handleState(scope, request) {
       if (count === 0) await logHost('strings: no locale/ui/*.json under ' + UI_LOCALE_DIR)
       else await logHost('strings: served ' + String(count) + ' languages (' + String(Object.keys(languages).length) + ')')
       return reply(rpcId, { ok: true, value: { languages } })
+    }
+    if (method === 'usageStats') {
+      const body = call.payload && typeof call.payload === 'object' ? call.payload : {}
+      const value = await usageStatsFor(body)
+      return reply(rpcId, { ok: true, value })
     }
     if (method === 'revealPath') {
       const body = call.payload && typeof call.payload === 'object' ? call.payload : {}
@@ -563,3 +850,6 @@ export function apply(ctx) {
     )
   }
 }
+
+// Exposed for a local probe script; not a public API.
+export const __usageTest = { usageStatsFor, usageTimeKey, usageTimeIsPeak, usageAggregate }

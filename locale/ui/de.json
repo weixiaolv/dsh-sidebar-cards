@@ -144,10 +144,15 @@
   "usage.project": "Dieses Projekt",
   "usage.session": "Diese Sitzung",
   "usage.last": "Letzter Austausch",
-  "usage.scopeHint": "Aktive Sitzungen im gewählten Zeitraum",
-  "usage.priceNote": "Kostenschätzung nach DeepSeek-Flash-Listenpreis",
+  "usage.scopeHint": "Verbrauch im gewählten Zeitraum",
+  "usage.priceNote": "Kostenschätzung nach DeepSeek-Flash-Listenpreis (Spitzenzeit voll, Nebenzeit halb)",
   "options.cards": "Karten",
   "options.cardPlugins": "Plugins-Karte",
   "options.cardFiles": "Projektdateien-Karte",
-  "options.cardUsage": "Verbrauchskarte"
+  "options.cardUsage": "Verbrauchskarte",
+  "usage.progress": "Berechnung… {done}/{total}",
+  "usage.calculating": "Berechnung…",
+  "usage.calcFailed": "Nutzungsdaten konnten nicht gelesen werden",
+  "usage.peak": "Spitzenzeit",
+  "usage.off": "Nebenzeit"
 }

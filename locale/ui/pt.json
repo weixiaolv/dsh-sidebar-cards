@@ -144,10 +144,15 @@
   "usage.project": "Este projeto",
   "usage.session": "Esta sessão",
   "usage.last": "Último intercâmbio",
-  "usage.scopeHint": "Sessões ativas no período escolhido",
-  "usage.priceNote": "Custo estimado pela tabela do DeepSeek Flash",
+  "usage.scopeHint": "Uso registado no período escolhido",
+  "usage.priceNote": "Custo estimado pela tabela do DeepSeek Flash (pico preço cheio / fora de pico metade)",
   "options.cards": "Cartões",
   "options.cardPlugins": "Cartão de plugins",
   "options.cardFiles": "Cartão de ficheiros do projeto",
-  "options.cardUsage": "Cartão de consumo"
+  "options.cardUsage": "Cartão de consumo",
+  "usage.progress": "Calculando… {done}/{total}",
+  "usage.calculating": "Calculando…",
+  "usage.calcFailed": "Não foi possível ler os dados de uso",
+  "usage.peak": "Pico",
+  "usage.off": "Fora de pico"
 }

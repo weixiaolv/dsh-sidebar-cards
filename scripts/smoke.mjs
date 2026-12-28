@@ -380,6 +380,10 @@ function behaviourChecks(exportsObj) {
   const last = test.usageEventAdd(test.usageEmpty(), { type: 'assistant/message', data: { usage: { inputTokens: 100, outputTokens: 50 } } })
   check('usage event tokens', test.usageTokens(last), 150)
   check('usage format', test.formatUsageTokens(1500000), '1.50M')
+  const both = test.usageEmpty()
+  const bucket = { peak: Object.assign({}, both, { uncached: 1000000, output: 1000000 }), off: Object.assign({}, both, { uncached: 1000000, output: 1000000 }) }
+  check('usage bucket tokens', test.usageBucketTokens(bucket), 4000000)
+  check('usage bucket cost (off is half)', test.usageBucketCost(bucket), 15)
 
   // pins from another layout must not survive
   const sanitized = test.sanitize({ layoutVersion: 3, panelPins: { files: 500 } })

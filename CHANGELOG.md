@@ -4,6 +4,22 @@ All notable changes to this plugin. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.9.1] — 2026-12-28
+
+### Changed
+
+- The Usage card now computes from the durable session logs on the Host and keeps an
+  incremental cache at `~/.dsh/sidebar-cards/usage-cache.json` (per session: size, mtime,
+  lastSeq, hourly buckets, current turn). Only changed files are read, and only events
+  newer than the last seq are added. The first scan shows progress (计算中… done/total);
+  later queries hit the cache (~10 ms instead of ~6 s).
+- Cost separates DeepSeek Flash **peak** and **off-peak** prices: each
+  `assistant/message` usage is classified by its own timestamp in Beijing time (Mon–Fri
+  09–12 / 14–18 peak, everything else half price). The time window is a real rolling
+  N-day window (hour buckets); "this project" matches the workspace cwd, subagents included.
+- Usage rows carry a tooltip with the 高峰/闲时 cost split; a reload button (and clicking the
+  active day chip again) refreshes the scan.
+
 ## [0.9.0] — 2026-12-28
 
 ### Added
