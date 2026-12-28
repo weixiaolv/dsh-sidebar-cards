@@ -5,7 +5,18 @@
 Turns the DeepSeek Harness left sidebar into cards: workspace and session management,
 plugin management, and project file management — all in one column.
 
-![The app window with the card sidebar on the left: a Workspaces card with categories, workspaces, sessions and status dots, a Plugins card and a Files card listing the project tree](assets/preview.png)
+![The app window with the card sidebar on the left: a Workspaces card with categories, gold favorite stars, sessions with last-activity times and status dots, a Plugins card and a Files card listing the project tree](assets/preview.png)
+
+## New
+
+- **Favorites** — click the star beside a workspace name to favorite it (gold when
+  starred). The star button in the Workspaces card header switches to *favorites only*,
+  hiding everything that is not starred; creating a workspace while filtering turns the
+  filter off and opens the new project.
+- **Last-activity time** — session rows now show how long ago a session last changed
+  (`5 min`, `3 h`, `23 d`) instead of a session count.
+- **Keyboard navigation** — in the Files card, ↑/↓ move between rows, → expands a folder
+  or enters it, ← closes it or goes to the parent folder, and Enter opens the preview.
 
 ## Install
 

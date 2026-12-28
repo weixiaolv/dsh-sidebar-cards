@@ -4,6 +4,15 @@ All notable changes to this plugin. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.6] — 2026-12-28
+
+### Documentation
+
+- Both READMEs open with a **New** section: favorites (star beside the name, favorites-only
+  from the card header), last-activity times on session rows, keyboard navigation.
+- Preview image refreshed for the current sidebar: two workspaces with gold favorite stars,
+  session rows with relative times (no counts), category counts beside their labels.
+
 ## [0.8.5] — 2026-12-28
 
 ### Fixed
