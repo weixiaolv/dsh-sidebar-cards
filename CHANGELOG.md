@@ -4,6 +4,13 @@ All notable changes to this plugin. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.9.2] — 2026-12-28
+
+### Added
+
+- Hovering a usage row for 0.8 s opens a detailed tooltip: peak and off-peak each list
+  uncached input, cache hit, cache write, output and subtotal tokens and cost.
+
 ## [0.9.1] — 2026-12-28
 
 ### Changed

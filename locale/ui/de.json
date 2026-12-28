@@ -154,5 +154,10 @@
   "usage.calculating": "Berechnung…",
   "usage.calcFailed": "Nutzungsdaten konnten nicht gelesen werden",
   "usage.peak": "Spitzenzeit",
-  "usage.off": "Nebenzeit"
+  "usage.off": "Nebenzeit",
+  "usage.inputUncached": "Nicht gecachte Eingabe",
+  "usage.cacheRead": "Cache-Treffer",
+  "usage.cacheWrite": "Cache-Schreiben",
+  "usage.output": "Ausgabe",
+  "usage.subtotal": "Zwischensumme"
 }

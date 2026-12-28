@@ -154,5 +154,10 @@
   "usage.calculating": "计算中…",
   "usage.calcFailed": "读取用量数据失败",
   "usage.peak": "高峰",
-  "usage.off": "闲时"
+  "usage.off": "闲时",
+  "usage.inputUncached": "未缓存输入",
+  "usage.cacheRead": "缓存命中",
+  "usage.cacheWrite": "缓存写入",
+  "usage.output": "输出",
+  "usage.subtotal": "小计"
 }

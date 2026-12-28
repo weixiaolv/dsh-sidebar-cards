@@ -154,5 +154,10 @@
   "usage.calculating": "計算中…",
   "usage.calcFailed": "讀取用量資料失敗",
   "usage.peak": "高峰",
-  "usage.off": "離峰"
+  "usage.off": "離峰",
+  "usage.inputUncached": "未快取輸入",
+  "usage.cacheRead": "快取命中",
+  "usage.cacheWrite": "快取寫入",
+  "usage.output": "輸出",
+  "usage.subtotal": "小計"
 }

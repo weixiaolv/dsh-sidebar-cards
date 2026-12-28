@@ -154,5 +154,10 @@
   "usage.calculating": "Calculating…",
   "usage.calcFailed": "Could not read the usage data",
   "usage.peak": "Peak",
-  "usage.off": "Off-peak"
+  "usage.off": "Off-peak",
+  "usage.inputUncached": "Uncached input",
+  "usage.cacheRead": "Cache hit",
+  "usage.cacheWrite": "Cache write",
+  "usage.output": "Output",
+  "usage.subtotal": "Subtotal"
 }

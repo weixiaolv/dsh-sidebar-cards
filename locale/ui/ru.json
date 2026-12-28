@@ -154,5 +154,10 @@
   "usage.calculating": "Расчёт…",
   "usage.calcFailed": "Не удалось прочитать данные об использовании",
   "usage.peak": "Пик",
-  "usage.off": "Вне пика"
+  "usage.off": "Вне пика",
+  "usage.inputUncached": "Вход без кэша",
+  "usage.cacheRead": "Попадание в кэш",
+  "usage.cacheWrite": "Запись кэша",
+  "usage.output": "Выход",
+  "usage.subtotal": "Итого"
 }

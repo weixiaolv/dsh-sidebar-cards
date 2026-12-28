@@ -154,5 +154,10 @@
   "usage.calculating": "Calculando…",
   "usage.calcFailed": "Não foi possível ler os dados de uso",
   "usage.peak": "Pico",
-  "usage.off": "Fora de pico"
+  "usage.off": "Fora de pico",
+  "usage.inputUncached": "Entrada sem cache",
+  "usage.cacheRead": "Cache hit",
+  "usage.cacheWrite": "Escrita de cache",
+  "usage.output": "Saída",
+  "usage.subtotal": "Subtotal"
 }

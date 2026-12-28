@@ -154,5 +154,10 @@
   "usage.calculating": "計算中…",
   "usage.calcFailed": "使用量データを読めませんでした",
   "usage.peak": "ピーク",
-  "usage.off": "オフピーク"
+  "usage.off": "オフピーク",
+  "usage.inputUncached": "未キャッシュ入力",
+  "usage.cacheRead": "キャッシュヒット",
+  "usage.cacheWrite": "キャッシュ書き込み",
+  "usage.output": "出力",
+  "usage.subtotal": "小計"
 }

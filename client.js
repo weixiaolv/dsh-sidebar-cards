@@ -172,6 +172,11 @@ function build(require) {
 			"usage.project": "This project",
 			"usage.session": "This session",
 			"usage.last": "Last exchange",
+			"usage.inputUncached": "Uncached input",
+			"usage.cacheRead": "Cache hit",
+			"usage.cacheWrite": "Cache write",
+			"usage.output": "Output",
+			"usage.subtotal": "Subtotal",
 			"usage.off": "Off-peak",
 			"usage.peak": "Peak",
 			"usage.calcFailed": "Could not read the usage data",
@@ -830,12 +835,12 @@ function build(require) {
 
 		/* ---------------------------------------------------------- primitives */
 
-		function hint(label) {
+		function hint(label, delayMs) {
 			return function withHint(node) {
 				if (Tooltip === null) {
 					return React.cloneElement(node, { title: label })
 				}
-				return h(Tooltip, { label, delayMs: 500 }, node)
+				return h(Tooltip, { label, delayMs: delayMs === undefined ? 500 : delayMs }, node)
 			}
 		}
 
@@ -4329,6 +4334,36 @@ function build(require) {
 			return usageCost(bucket.peak || usageEmpty()) + usageCost(bucket.off || usageEmpty()) * 0.5
 		}
 
+		/** Detailed hover text for one aggregate row: per-price-half token and cost. */
+		function usageBucketDetail(bucket) {
+			if (!bucket) return ''
+			const half = (title, part, factor) => {
+				const read = (key) => Number(part && part[key]) || 0
+				const cost = (key, price) => formatUsageCost(((read(key) * price) / 1000000) * factor)
+				const line = (label, key, price) => label + ' ' + formatUsageTokens(read(key)) + ' tokens · ' + cost(key, price)
+				const total =
+					((read('uncached') * USAGE_PRICE.input +
+						read('cacheRead') * USAGE_PRICE.cacheRead +
+						read('cacheWrite') * USAGE_PRICE.cacheWrite +
+						read('output') * USAGE_PRICE.output) /
+						1000000) *
+					factor
+				return [
+					title,
+					line(t('usage.inputUncached'), 'uncached', USAGE_PRICE.input),
+					line(t('usage.cacheRead'), 'cacheRead', USAGE_PRICE.cacheRead),
+					line(t('usage.cacheWrite'), 'cacheWrite', USAGE_PRICE.cacheWrite),
+					line(t('usage.output'), 'output', USAGE_PRICE.output),
+					t('usage.subtotal') + ' ' + formatUsageTokens((read('uncached') + read('cacheRead') + read('cacheWrite') + read('output'))) + ' tokens · ' + formatUsageCost(total)
+				].join('\n')
+			}
+			return [
+				half(t('usage.peak'), bucket.peak || usageEmpty(), 1),
+				'',
+				half(t('usage.off'), bucket.off || usageEmpty(), 0.5)
+			].join('\n')
+		}
+
 		function UsageCard(props) {
 			const stateNow = useStateTick()
 			const wsSnap = useStoreSnapshot(props.workspacesStore) || {}
@@ -4407,28 +4442,19 @@ function build(require) {
 
 			const open = stateNow.usageCollapsed !== true
 			const line = (label, bucket) =>
-				h(
-					'div',
-					{ className: 'dsc-usagerow' },
-					h('span', { className: 'dsc-usagelabel' }, label),
+				hint(usageBucketDetail(bucket), 800)(
 					h(
-						'span',
-						{ className: 'dsc-usagevalue' },
-						h('span', { className: 'dsc-usagetokens' }, formatUsageTokens(usageBucketTokens(bucket))),
+						'div',
+						{ className: 'dsc-usagerow', tabIndex: 0 },
+						h('span', { className: 'dsc-usagelabel' }, label),
 						h(
 							'span',
-							{ className: 'dsc-usagecost', title: bucketCostTitle(bucket) },
-							formatUsageCost(usageBucketCost(bucket))
+							{ className: 'dsc-usagevalue' },
+							h('span', { className: 'dsc-usagetokens' }, formatUsageTokens(usageBucketTokens(bucket))),
+							h('span', { className: 'dsc-usagecost' }, formatUsageCost(usageBucketCost(bucket)))
 						)
 					)
 				)
-
-			const bucketCostTitle = (bucket) => {
-				if (!bucket) return undefined
-				const peak = usageCost(bucket.peak || usageEmpty())
-				const off = usageCost(bucket.off || usageEmpty()) * 0.5
-				return t('usage.peak') + ' ' + formatUsageCost(peak) + ' · ' + t('usage.off') + ' ' + formatUsageCost(off)
-			}
 
 			return h(
 				'div',

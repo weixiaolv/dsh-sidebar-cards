@@ -154,5 +154,10 @@
   "usage.calculating": "Calcul en cours…",
   "usage.calcFailed": "Impossible de lire les données d’usage",
   "usage.peak": "Pointe",
-  "usage.off": "Creux"
+  "usage.off": "Creux",
+  "usage.inputUncached": "Entrée non mise en cache",
+  "usage.cacheRead": "Cache lecture",
+  "usage.cacheWrite": "Cache écriture",
+  "usage.output": "Sortie",
+  "usage.subtotal": "Sous-total"
 }
