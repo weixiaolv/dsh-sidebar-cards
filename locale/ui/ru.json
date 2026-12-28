@@ -161,5 +161,7 @@
   "usage.output": "Выход",
   "usage.subtotal": "Итого",
   "usage.tipTokens": "Токены",
-  "usage.tipCost": "Стоимость"
+  "usage.tipCost": "Стоимость",
+  "usage.tipSessions": "Сессии",
+  "usage.tipProjects": "Проекты"
 }

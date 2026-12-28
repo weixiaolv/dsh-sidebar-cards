@@ -4,6 +4,15 @@ All notable changes to this plugin. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.9.5] — 2026-12-28
+
+### Added
+
+- Usage-row tooltips now show how many top-level sessions contributed usage in the
+  selected range. The 全部项目 row also shows the number of projects. Counts respect the
+  existing time-window, subagent, fork-inheritance and scope rules. Two new labels
+  (`usage.tipSessions`, `usage.tipProjects`) are translated in all nine locales.
+
 ## [0.9.4] — 2026-12-28
 
 ### Changed

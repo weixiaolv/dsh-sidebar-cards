@@ -161,5 +161,7 @@
   "usage.output": "出力",
   "usage.subtotal": "小計",
   "usage.tipTokens": "トークン",
-  "usage.tipCost": "費用"
+  "usage.tipCost": "費用",
+  "usage.tipSessions": "セッション数",
+  "usage.tipProjects": "プロジェクト数"
 }

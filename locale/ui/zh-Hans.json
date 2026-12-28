@@ -161,5 +161,7 @@
   "usage.output": "输出",
   "usage.subtotal": "小计",
   "usage.tipTokens": "Token",
-  "usage.tipCost": "费用"
+  "usage.tipCost": "费用",
+  "usage.tipSessions": "会话数",
+  "usage.tipProjects": "项目数"
 }

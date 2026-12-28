@@ -292,6 +292,19 @@ function usageAddBucket(target, source) {
   if (source.off) usageAddNumbers(target.off, source.off)
 }
 
+function usageBucketTotalTokens(bucket) {
+  if (!bucket) return 0
+  let total = 0
+  for (const part of [bucket.peak, bucket.off]) {
+    if (!part) continue
+    total += Number(part.uncached) || 0
+    total += Number(part.cacheRead) || 0
+    total += Number(part.cacheWrite) || 0
+    total += Number(part.output) || 0
+  }
+  return total
+}
+
 /** Beijing time: Mon-Fri 09:00-12:00 and 14:00-18:00 are peak; everything else
  *  and weekends are off-peak half price. Statutory holidays are not in the
  *  rule (the log has no holiday calendar), so a weekday holiday is counted as
@@ -557,24 +570,55 @@ function usageAggregate(cache, options) {
   const session = usageZeroBucket()
   const last = usageZeroBucket()
   const projectPath = usagePathOf(options.projectPath)
+  const allProjects = new Set()
+  let allSessions = 0
+  let projectSessions = 0
+  let sessionSessions = 0
+  let lastSessions = 0
   for (const [id, record] of Object.entries(cache.sessions)) {
     let daySum = usageZeroBucket()
     for (const [key, bucket] of Object.entries(record.days || {})) {
       if (key >= startKey) usageAddBucket(daySum, bucket)
     }
+    const dayHasUsage = usageBucketTotalTokens(daySum) > 0
+    const recordPath = usagePathOf(record.cwd)
+    const matchesProject = projectPath !== '' && recordPath === projectPath
     // Only top-level sessions are listed in the workspace sidebar. Subagent
     // logs are one call body per worker; counting them would inflate "all
     // projects" and "this project" beyond what the user sees as sessions.
     if (record.subagent !== true) {
       usageAddBucket(all, daySum)
-      if (projectPath !== '' && usagePathOf(record.cwd) === projectPath) usageAddBucket(project, daySum)
+      if (matchesProject) usageAddBucket(project, daySum)
+      // Count only sessions that contributed usage in the selected window, so
+      // the count explains the aggregate, not every session on disk.
+      if (dayHasUsage) {
+        allSessions += 1
+        if (recordPath !== '') allProjects.add(recordPath)
+        if (matchesProject) projectSessions += 1
+      }
     }
     if (id === options.activeSessionId) {
       usageAddBucket(session, daySum)
       usageAddBucket(last, record.turn || usageZeroBucket())
+      if (dayHasUsage) sessionSessions = 1
+      if (usageBucketTotalTokens(record.turn) > 0) lastSessions = 1
     }
   }
-  return { ready: true, days, generatedAt: cache.updatedAt, all, project, session, last }
+  return {
+    ready: true,
+    days,
+    generatedAt: cache.updatedAt,
+    all,
+    project,
+    session,
+    last,
+    counts: {
+      all: { sessions: allSessions, projects: allProjects.size },
+      project: { sessions: projectSessions },
+      session: { sessions: sessionSessions },
+      last: { sessions: lastSessions }
+    }
+  }
 }
 
 async function usageStatsFor(body) {

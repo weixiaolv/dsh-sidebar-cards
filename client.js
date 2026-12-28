@@ -4336,9 +4336,18 @@ function build(require) {
 			return usageCost(bucket.peak || usageEmpty()) + usageCost(bucket.off || usageEmpty()) * 0.5
 		}
 
+		function usageCountsText(counts) {
+			if (counts === null || counts === undefined || typeof counts !== 'object') return ''
+			const parts = []
+			if (counts.sessions !== undefined) parts.push(t('usage.tipSessions') + ' ' + (Number(counts.sessions) || 0))
+			if (counts.projects !== undefined) parts.push(t('usage.tipProjects') + ' ' + (Number(counts.projects) || 0))
+			return parts.join(' · ')
+		}
+
 		/** Detailed hover text for one aggregate row: per-price-half token and cost. */
-		function usageBucketDetail(bucket) {
+		function usageBucketDetail(bucket, counts) {
 			if (!bucket) return ''
+			const countText = usageCountsText(counts)
 			const half = (title, part, factor) => {
 				const read = (key) => Number(part && part[key]) || 0
 				const cost = (key, price) => formatUsageCost(((read(key) * price) / 1000000) * factor)
@@ -4359,19 +4368,23 @@ function build(require) {
 					t('usage.subtotal') + ' ' + formatUsageTokens((read('uncached') + read('cacheRead') + read('cacheWrite') + read('output'))) + ' tokens · ' + formatUsageCost(total)
 				].join('\n')
 			}
-			return [
+			const sections = [
 				half(t('usage.peak'), bucket.peak || usageEmpty(), 1),
 				'',
 				half(t('usage.off'), bucket.off || usageEmpty(), 0.5)
-			].join('\n')
+			]
+			if (countText !== '') sections.unshift(countText, '')
+			return sections.join('\n')
 		}
 
 		/** Structured version of usageBucketDetail: the Tooltip renders it as a
 		 *  small aligned table instead of one wrapped text block. */
-		function usageBucketTooltip(bucket) {
+		function usageBucketTooltip(bucket, counts) {
 			if (!bucket) return ''
 			const read = (part, key) => Number(part && part[key]) || 0
 			const rows = []
+			const countText = usageCountsText(counts)
+			if (countText !== '') rows.push(h('div', { className: 'dsc-usagetip-counts' }, countText))
 			const cell = (label, tokens, cost, extraClass) => [
 				h('span', { className: 'dsc-usagetip-name' + (extraClass ? ' ' + extraClass : '') }, label),
 				h('span', { className: 'dsc-usagetip-num' + (extraClass ? ' ' + extraClass : '') }, tokens),
@@ -4410,10 +4423,10 @@ function build(require) {
 		}
 
 		/** Hovering a usage row opens the structured breakdown after 0.8 s. */
-		function usageHint(bucket) {
+		function usageHint(bucket, counts) {
 			return function withUsageHint(node) {
-				if (Tooltip === null) return React.cloneElement(node, { title: usageBucketDetail(bucket) })
-				return h(Tooltip, { label: usageBucketTooltip(bucket), delayMs: 800 }, node)
+				if (Tooltip === null) return React.cloneElement(node, { title: usageBucketDetail(bucket, counts) })
+				return h(Tooltip, { label: usageBucketTooltip(bucket, counts), delayMs: 800 }, node)
 			}
 		}
 
@@ -4494,8 +4507,8 @@ function build(require) {
 						: t('usage.calculating')
 
 			const open = stateNow.usageCollapsed !== true
-			const line = (label, bucket) =>
-				usageHint(bucket)(
+			const line = (label, bucket, counts) =>
+				usageHint(bucket, counts)(
 					h(
 						'div',
 						{ className: 'dsc-usagerow', tabIndex: 0 },
@@ -4555,10 +4568,10 @@ function build(require) {
 							),
 							ready
 								? [
-										line(t('usage.all'), usage.all),
-										line(t('usage.project'), usage.project),
-										line(t('usage.session'), usage.session),
-										line(t('usage.last'), usage.last)
+										line(t('usage.all'), usage.all, usage.counts ? usage.counts.all : undefined),
+										line(t('usage.project'), usage.project, usage.counts ? usage.counts.project : undefined),
+										line(t('usage.session'), usage.session, usage.counts ? usage.counts.session : undefined),
+										line(t('usage.last'), usage.last, usage.counts ? usage.counts.last : undefined)
 									]
 								: h('div', { className: 'dsc-usagebusy' }, busyText),
 							h('div', { className: 'dsc-usageprice' }, t('usage.priceNote'))
@@ -5019,6 +5032,7 @@ function build(require) {
 .dsc-usagechip:hover{background:color-mix(in srgb,var(--dsw-alias-label-primary) 6%,transparent);color:var(--dsw-alias-label-secondary)}
 .dsc-usagechip-on{background:color-mix(in srgb,var(--dsw-alias-brand-primary) 12%,transparent);color:var(--dsw-alias-brand-primary);font-weight:600}
 .dsc-usagetip{white-space:nowrap;font-size:12px;line-height:18px;color:inherit;padding:1px 0}
+.dsc-usagetip-counts{grid-column:1/-1;border-bottom:1px solid color-mix(in srgb,var(--dsw-alias-tooltip-label) 20%,transparent);font-size:11px;line-height:16px;font-weight:600;padding-bottom:4px;margin-bottom:2px}
 .dsc-usagetip-grid{display:grid;grid-template-columns:max-content max-content max-content;align-items:baseline;column-gap:16px;row-gap:1px}
 .dsc-usagetip-head{grid-column:1/-1;font-size:11px;line-height:16px;font-weight:600;color:inherit}
 .dsc-usagetip-sep{margin-top:5px;padding-top:6px;border-top:1px solid color-mix(in srgb,var(--dsw-alias-tooltip-label) 20%,transparent)}

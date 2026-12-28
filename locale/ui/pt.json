@@ -161,5 +161,7 @@
   "usage.output": "Saída",
   "usage.subtotal": "Subtotal",
   "usage.tipTokens": "Tokens",
-  "usage.tipCost": "Custo"
+  "usage.tipCost": "Custo",
+  "usage.tipSessions": "Sessões",
+  "usage.tipProjects": "Projetos"
 }
