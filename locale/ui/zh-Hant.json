@@ -159,5 +159,7 @@
   "usage.cacheRead": "快取命中",
   "usage.cacheWrite": "快取寫入",
   "usage.output": "輸出",
-  "usage.subtotal": "小計"
+  "usage.subtotal": "小計",
+  "usage.tipTokens": "Token",
+  "usage.tipCost": "費用"
 }

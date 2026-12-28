@@ -159,5 +159,7 @@
   "usage.cacheRead": "キャッシュヒット",
   "usage.cacheWrite": "キャッシュ書き込み",
   "usage.output": "出力",
-  "usage.subtotal": "小計"
+  "usage.subtotal": "小計",
+  "usage.tipTokens": "トークン",
+  "usage.tipCost": "費用"
 }

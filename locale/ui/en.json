@@ -159,5 +159,7 @@
   "usage.cacheRead": "Cache hit",
   "usage.cacheWrite": "Cache write",
   "usage.output": "Output",
-  "usage.subtotal": "Subtotal"
+  "usage.subtotal": "Subtotal",
+  "usage.tipTokens": "Tokens",
+  "usage.tipCost": "Cost"
 }

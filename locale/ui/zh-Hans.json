@@ -159,5 +159,7 @@
   "usage.cacheRead": "缓存命中",
   "usage.cacheWrite": "缓存写入",
   "usage.output": "输出",
-  "usage.subtotal": "小计"
+  "usage.subtotal": "小计",
+  "usage.tipTokens": "Token",
+  "usage.tipCost": "费用"
 }

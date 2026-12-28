@@ -159,5 +159,7 @@
   "usage.cacheRead": "Cache-Treffer",
   "usage.cacheWrite": "Cache-Schreiben",
   "usage.output": "Ausgabe",
-  "usage.subtotal": "Zwischensumme"
+  "usage.subtotal": "Zwischensumme",
+  "usage.tipTokens": "Tokens",
+  "usage.tipCost": "Kosten"
 }

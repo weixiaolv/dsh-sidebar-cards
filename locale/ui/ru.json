@@ -159,5 +159,7 @@
   "usage.cacheRead": "Попадание в кэш",
   "usage.cacheWrite": "Запись кэша",
   "usage.output": "Выход",
-  "usage.subtotal": "Итого"
+  "usage.subtotal": "Итого",
+  "usage.tipTokens": "Токены",
+  "usage.tipCost": "Стоимость"
 }

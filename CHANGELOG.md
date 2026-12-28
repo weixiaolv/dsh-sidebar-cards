@@ -4,6 +4,16 @@ All notable changes to this plugin. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.9.4] — 2026-12-28
+
+### Changed
+
+- The usage-row hover tooltip is now a structured mini table instead of a wrapped
+  text block: 高峰 and 闲时 each list uncached input, cache hit, cache write, output
+  and subtotal with aligned **Tokens** and **Cost** columns, a divider between the two
+  halves and a bold subtotal. It still opens after 0.8 s. Two new labels
+  (`usage.tipTokens`, `usage.tipCost`) are translated in all nine locales.
+
 ## [0.9.3] — 2026-12-28
 
 ### Fixed

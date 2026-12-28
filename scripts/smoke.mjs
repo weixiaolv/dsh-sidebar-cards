@@ -384,6 +384,13 @@ function behaviourChecks(exportsObj) {
   const bucket = { peak: Object.assign({}, both, { uncached: 1000000, output: 1000000 }), off: Object.assign({}, both, { uncached: 1000000, output: 1000000 }) }
   check('usage bucket tokens', test.usageBucketTokens(bucket), 4000000)
   check('usage bucket cost (off is half)', test.usageBucketCost(bucket), 15)
+  const tip = test.usageBucketTooltip(bucket)
+  const tipCells = tip.props.children.props.children
+  const tipHeads = tipCells.filter((cell) => cell && cell.props && typeof cell.props.className === 'string' && cell.props.className.indexOf('dsc-usagetip-head') !== -1)
+  const tipNames = tipCells.filter((cell) => cell && cell.props && typeof cell.props.className === 'string' && cell.props.className.indexOf('dsc-usagetip-name') !== -1)
+  check('usage tooltip sections', tipHeads.length, 2)
+  check('usage tooltip rows (4 items + subtotal, twice)', tipNames.length, 10)
+  check('usage tooltip total row', tipNames[4].props.children, 'Subtotal')
 
   // pins from another layout must not survive
   const sanitized = test.sanitize({ layoutVersion: 3, panelPins: { files: 500 } })

@@ -177,6 +177,8 @@ function build(require) {
 			"usage.cacheWrite": "Cache write",
 			"usage.output": "Output",
 			"usage.subtotal": "Subtotal",
+			"usage.tipTokens": "Tokens",
+			"usage.tipCost": "Cost",
 			"usage.off": "Off-peak",
 			"usage.peak": "Peak",
 			"usage.calcFailed": "Could not read the usage data",
@@ -4364,6 +4366,57 @@ function build(require) {
 			].join('\n')
 		}
 
+		/** Structured version of usageBucketDetail: the Tooltip renders it as a
+		 *  small aligned table instead of one wrapped text block. */
+		function usageBucketTooltip(bucket) {
+			if (!bucket) return ''
+			const read = (part, key) => Number(part && part[key]) || 0
+			const rows = []
+			const cell = (label, tokens, cost, extraClass) => [
+				h('span', { className: 'dsc-usagetip-name' + (extraClass ? ' ' + extraClass : '') }, label),
+				h('span', { className: 'dsc-usagetip-num' + (extraClass ? ' ' + extraClass : '') }, tokens),
+				h('span', { className: 'dsc-usagetip-num' + (extraClass ? ' ' + extraClass : '') }, cost)
+			]
+			const section = (title, part, factor, first) => {
+				rows.push(h('div', { className: 'dsc-usagetip-head' + (first ? '' : ' dsc-usagetip-sep') }, title))
+				if (first) {
+					rows.push(h('span', { className: 'dsc-usagetip-th' }, ''))
+					rows.push(h('span', { className: 'dsc-usagetip-th dsc-usagetip-num' }, t('usage.tipTokens')))
+					rows.push(h('span', { className: 'dsc-usagetip-th dsc-usagetip-num' }, t('usage.tipCost')))
+				}
+				const items = [
+					[t('usage.inputUncached'), 'uncached', USAGE_PRICE.input],
+					[t('usage.cacheRead'), 'cacheRead', USAGE_PRICE.cacheRead],
+					[t('usage.cacheWrite'), 'cacheWrite', USAGE_PRICE.cacheWrite],
+					[t('usage.output'), 'output', USAGE_PRICE.output]
+				]
+				for (const [label, key, price] of items) {
+					const count = read(part, key)
+					rows.push(...cell(label, formatUsageTokens(count), formatUsageCost(((count * price) / 1000000) * factor)))
+				}
+				const totalTokens = read(part, 'uncached') + read(part, 'cacheRead') + read(part, 'cacheWrite') + read(part, 'output')
+				const total =
+					((read(part, 'uncached') * USAGE_PRICE.input +
+						read(part, 'cacheRead') * USAGE_PRICE.cacheRead +
+						read(part, 'cacheWrite') * USAGE_PRICE.cacheWrite +
+						read(part, 'output') * USAGE_PRICE.output) /
+						1000000) *
+					factor
+				rows.push(...cell(t('usage.subtotal'), formatUsageTokens(totalTokens), formatUsageCost(total), 'dsc-usagetip-subtotal'))
+			}
+			section(t('usage.peak'), bucket.peak || usageEmpty(), 1, true)
+			section(t('usage.off'), bucket.off || usageEmpty(), 0.5, false)
+			return h('div', { className: 'dsc-usagetip' }, h('div', { className: 'dsc-usagetip-grid' }, rows))
+		}
+
+		/** Hovering a usage row opens the structured breakdown after 0.8 s. */
+		function usageHint(bucket) {
+			return function withUsageHint(node) {
+				if (Tooltip === null) return React.cloneElement(node, { title: usageBucketDetail(bucket) })
+				return h(Tooltip, { label: usageBucketTooltip(bucket), delayMs: 800 }, node)
+			}
+		}
+
 		function UsageCard(props) {
 			const stateNow = useStateTick()
 			const wsSnap = useStoreSnapshot(props.workspacesStore) || {}
@@ -4442,7 +4495,7 @@ function build(require) {
 
 			const open = stateNow.usageCollapsed !== true
 			const line = (label, bucket) =>
-				hint(usageBucketDetail(bucket), 800)(
+				usageHint(bucket)(
 					h(
 						'div',
 						{ className: 'dsc-usagerow', tabIndex: 0 },
@@ -4965,6 +5018,14 @@ function build(require) {
 .dsc-usagechip{height:20px;padding:0 8px;border:0;border-radius:5px;background:transparent;color:var(--dsw-alias-label-tertiary);font:inherit;font-size:10.5px;cursor:pointer}
 .dsc-usagechip:hover{background:color-mix(in srgb,var(--dsw-alias-label-primary) 6%,transparent);color:var(--dsw-alias-label-secondary)}
 .dsc-usagechip-on{background:color-mix(in srgb,var(--dsw-alias-brand-primary) 12%,transparent);color:var(--dsw-alias-brand-primary);font-weight:600}
+.dsc-usagetip{white-space:nowrap;font-size:12px;line-height:18px;color:inherit;padding:1px 0}
+.dsc-usagetip-grid{display:grid;grid-template-columns:max-content max-content max-content;align-items:baseline;column-gap:16px;row-gap:1px}
+.dsc-usagetip-head{grid-column:1/-1;font-size:11px;line-height:16px;font-weight:600;color:inherit}
+.dsc-usagetip-sep{margin-top:5px;padding-top:6px;border-top:1px solid color-mix(in srgb,var(--dsw-alias-tooltip-label) 20%,transparent)}
+.dsc-usagetip-th{font-size:10.5px;line-height:16px;font-weight:500;color:color-mix(in srgb,var(--dsw-alias-tooltip-label) 62%,transparent)}
+.dsc-usagetip-name{color:inherit}
+.dsc-usagetip-num{text-align:right;font-variant-numeric:tabular-nums}
+.dsc-usagetip-subtotal{font-weight:600}
 .dsc-usagerow{display:flex;align-items:center;justify-content:space-between;gap:8px;height:23px;padding:0 2px;border-radius:4px}
 .dsc-usagerow:hover{background:color-mix(in srgb,var(--dsw-alias-label-primary) 4%,transparent)}
 .dsc-usagelabel{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11.5px;color:var(--dsw-alias-label-secondary)}
@@ -5548,6 +5609,7 @@ html.dsc-on [class*="panelList"],html.dsc-on [data-sidebar-scrollport] > nav{dis
 			usageCost: usageCost,
 			usageBucketTokens: usageBucketTokens,
 			usageBucketCost: usageBucketCost,
+			usageBucketTooltip: usageBucketTooltip,
 			formatUsageTokens: formatUsageTokens,
 			getState: getState,
 			setState: setState
