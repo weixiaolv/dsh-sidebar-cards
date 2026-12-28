@@ -4,6 +4,16 @@ All notable changes to this plugin. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.5] — 2026-12-28
+
+### Fixed
+
+- Opening a file preview showed "read failed: path must be an absolute path":
+  DSH 0.4.0 changed `dsh-resource://file/session/<sessionId>/<path>` to carry an
+  **absolute** path (previously workspace-relative). The Files card now builds the
+  address from the absolute path; the preview follower already normalises it back
+  to a relative path.
+
 ## [0.8.4] — 2026-12-28
 
 ### Fixed

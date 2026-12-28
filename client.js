@@ -2329,12 +2329,17 @@ function build(require) {
 			}
 
 			const openFile = (relativePath) => {
-				if (activeSessionId === undefined) return
-				const relative = relativePath
+				if (activeSessionId === undefined || workspacePath === undefined) return
+				// DSH 0.4.0: a session file address carries the ABSOLUTE path (leading slash
+				// preserved, hence the double slash after the session id); 0.3.0 expected a
+				// workspace-relative one. Absolute paths also resolve against the Session
+				// root in older builds, and the preview reader normalises it back.
+				const absolutePath = workspacePath + '/' + relativePath
+				const encoded = absolutePath
 					.split('/')
-					.map((segment) => encodeURIComponent(segment))
+					.map((segment) => encodeURIComponent(segment).replace(/%3A/gi, ':'))
 					.join('/')
-				const address = `dsh-resource://file/session/${encodeURIComponent(activeSessionId)}/${relative}`
+				const address = `dsh-resource://file/session/${encodeURIComponent(activeSessionId)}/${encoded}`
 				try {
 					const sidebarRight = safeService('sidebarRight')
 					if (sidebarRight && typeof sidebarRight.openResource === 'function') sidebarRight.openResource(address)
