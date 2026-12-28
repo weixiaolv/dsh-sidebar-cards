@@ -323,6 +323,14 @@ function usageTimeKey(ms) {
   return new Date(ms + 8 * 3600 * 1000).toISOString().slice(0, 13)
 }
 
+/** Start of the calendar-day window, Beijing time. 1 day means today 00:00 to
+ *  now; 7 days means today plus the six previous calendar dates. */
+function usageWindowStartKey(days) {
+  const local = new Date(Date.now() + 8 * 3600 * 1000)
+  local.setUTCDate(local.getUTCDate() - (Math.max(1, days) - 1))
+  return local.toISOString().slice(0, 10) + 'T00'
+}
+
 function usageEventIntoBucket(bucket, usage, time) {
   if (!bucket || !usage || typeof usage !== 'object') return
   const dest = usageTimeIsPeak(time) ? bucket.peak : bucket.off
@@ -564,7 +572,7 @@ function usagePathOf(value) {
 
 function usageAggregate(cache, options) {
   const days = options.days
-  const startKey = usageTimeKey(Date.now() - days * 86400000)
+  const startKey = usageWindowStartKey(days)
   const all = usageZeroBucket()
   const project = usageZeroBucket()
   const session = usageZeroBucket()
@@ -957,4 +965,4 @@ export function apply(ctx) {
 }
 
 // Exposed for a local probe script; not a public API.
-export const __usageTest = { usageStatsFor, usageTimeKey, usageTimeIsPeak, usageAggregate }
+export const __usageTest = { usageStatsFor, usageTimeKey, usageTimeIsPeak, usageWindowStartKey, usageAggregate }

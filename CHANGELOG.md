@@ -13,6 +13,16 @@ All notable changes to this plugin. The format follows
   existing time-window, subagent, fork-inheritance and scope rules. Two new labels
   (`usage.tipSessions`, `usage.tipProjects`) are translated in all nine locales.
 
+## [0.9.5] — 2026-12-29
+
+### Changed
+
+- The Usage time chips now select **calendar days** (Beijing time), not rolling
+  24-hour windows. 1 day starts at today 00:00; 7 days covers today and the six
+  previous calendar dates (and likewise for 3 and 30 days). The host compares
+  the hour buckets against the day's 00:00 boundary, so the range starts exactly
+  at midnight.
+
 ## [0.9.4] — 2026-12-28
 
 ### Changed

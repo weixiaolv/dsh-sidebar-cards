@@ -18,7 +18,7 @@ plugin management, and project file management — all in one column.
 - **Keyboard navigation** — in the Files card, ↑/↓ move between rows, → expands a folder
   or enters it, ← closes it or goes to the parent folder, and Enter opens the preview.
 - **Usage card (optional, off by default)** — switch it on in Workspaces → view options →
-  *Cards*. Pick 1 / 3 / 7 / 30 days and see token totals plus an estimated cost (DeepSeek Flash
+  *Cards*. Pick 1 / 3 / 7 / 30 calendar days (today included) and see token totals plus an estimated cost (DeepSeek Flash
   list price, peak full price / off-peak half price) for all projects, this project, this
   session, and this session's last exchange. Hover tooltips show how many top-level
   sessions contributed in the range; the all-projects row also shows the project count.
