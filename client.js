@@ -182,7 +182,7 @@ function build(require) {
 			"usage.calcFailed": "Could not read the usage data",
 			"usage.calculating": "Calculating…",
 			"usage.progress": "Calculating… {done}/{total}",
-			"usage.scopeHint": "Usage recorded in the selected time window",
+			"usage.scopeHint": "Usage of top-level sessions in the selected time window (subagent sessions and inherited fork history excluded)",
 			"usage.priceNote": "Cost estimate at DeepSeek Flash list price (peak full price / off-peak half price)",
 			"options.cards": "Cards",
 			"options.cardPlugins": "Plugins card",

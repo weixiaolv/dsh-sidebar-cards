@@ -20,7 +20,8 @@ plugin management, and project file management — all in one column.
 - **Usage card (optional, off by default)** — switch it on in Workspaces → view options →
   *Cards*. Pick 1 / 3 / 7 / 30 days and see token totals plus an estimated cost (DeepSeek Flash
   list price, peak full price / off-peak half price) for all projects, this project, this
-  session, and this session's last exchange.
+  session, and this session's last exchange. Only top-level sessions are counted; subagent
+  sessions and history inherited by forks are excluded.
 - **Optional cards & order** — the Plugins and Project files cards can be turned off from
   the same *Cards* section (both default on). Drag the grip at the left of any card header
   to reorder the cards; the order is remembered.
@@ -54,7 +55,8 @@ scrolling area, which this layout follows.
   arrow-key navigation (↑/↓ select, → opens or enters a folder, ← closes a folder and
   then goes to its parent), and copy/open actions.
 - **Usage** — an optional fourth card with token usage and an estimated cost (all projects,
-  this project, this session, last exchange) over a 1/3/7/30-day window.
+  this project, this session, last exchange) over a 1/3/7/30-day window. Subagent sessions
+  and inherited fork history are excluded.
 - **One switch** at the bottom right flips between these cards and the shipped sidebar at
   any time. Everything is reversible: the brand row, the new-session button and the settings
   entry stay native, and switching back leaves no trace.

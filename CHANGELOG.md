@@ -4,6 +4,20 @@ All notable changes to this plugin. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.9.3] — 2026-12-28
+
+### Fixed
+
+- Usage no longer double-counts **inherited fork history**. A seeded session's log begins
+  with a copy of its parent's events; DSH marks their end with
+  `session/end-seed { inherited: true }`. The scanner now skips usage up to that seq
+  (it previously counted the parent's tokens again in every fork) and rebuilds a session's
+  cache if a new inherited marker appears.
+- The Usage card now counts **top-level sessions only**: subagent session logs are recorded
+  but excluded from 全部项目 / 本项目, matching the sessions the workspace sidebar lists.
+  On this machine the 7-day estimate went from ≈¥388 to ≈¥204, aligning with dsh-context
+  (≈¥204.83 for its 12 top-level sessions).
+
 ## [0.9.2] — 2026-12-28
 
 ### Added

@@ -144,7 +144,7 @@
   "usage.project": "Dieses Projekt",
   "usage.session": "Diese Sitzung",
   "usage.last": "Letzter Austausch",
-  "usage.scopeHint": "Verbrauch im gewählten Zeitraum",
+  "usage.scopeHint": "Top-Level-Sitzungen im gewählten Zeitraum (Subagenten und vererbte Fork-Historie ausgeschlossen)",
   "usage.priceNote": "Kostenschätzung nach DeepSeek-Flash-Listenpreis (Spitzenzeit voll, Nebenzeit halb)",
   "options.cards": "Karten",
   "options.cardPlugins": "Plugins-Karte",

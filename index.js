@@ -261,7 +261,7 @@ async function writeState(raw) {
 // projection only holds a session-lifetime total, so the Host reads the durable
 // session logs itself, keeps an incremental cache, and serves the aggregate.
 const USAGE_CACHE_FILE = path.join(STATE_DIR, 'usage-cache.json')
-const USAGE_CACHE_VERSION = 1
+const USAGE_CACHE_VERSION = 2
 const USAGE_KEEP_DAYS = 40
 const USAGE_MAX_DAYS = 365
 const USAGE_LOCALE_SESSIONS = [
@@ -399,23 +399,72 @@ function usageFileIsStale(file) {
   )
 }
 
-/** Parse one changed session file and add its new usage to the cache record. */
+/** Parse one changed session file and add its new usage to the cache record.
+ *
+ * A seeded session starts with a copy of its parent's history. Those copied
+ * `assistant/message` events carry usage that was already counted in the
+ * parent, and DSH marks the end of that copied prefix with
+ * `session/end-seed { inherited: true }`. Usage at or before that seq must
+ * never be added here, or every fork double-counts its parent's context.
+ * Subagent sessions are emitted from the same logs; they are flagged so the
+ * aggregate can keep the Usage card scoped to the sessions the sidebar lists. */
 async function scanOneUsageFile(cache, file) {
-  let record = cache.sessions[file.id]
-  let restart = !record || record.size > file.size || (record.path !== undefined && record.path !== file.path)
-  if (restart) {
-    record = { size: 0, mtimeMs: 0, lastSeq: -1, cwd: '', days: {}, turn: usageZeroBucket(), path: file.path }
-    cache.sessions[file.id] = record
-  }
   if (typeof zstdDecompress !== 'function') throw new Error('this Node build has no zstd support')
   const compressed = await fs.readFile(file.path)
   const text = (await zstdDecompress(compressed)).toString('utf8')
   const lines = text.split('\n')
+  const previous = cache.sessions[file.id]
+  const previousInherited = previous && typeof previous.inheritedUntil === 'number' ? previous.inheritedUntil : -1
+  // Find the last inherited-seed marker first: its prefix may already be in the
+  // part this scan would add, so the cutoff has to be known before adding.
+  let inheritedUntil = previousInherited
+  if (text.indexOf('"session/end-seed"') !== -1) {
+    for (let index = 1; index < lines.length; index += 1) {
+      const line = lines[index]
+      if (line.indexOf('"session/end-seed"') === -1 || line.indexOf('"inherited":true') === -1) continue
+      try {
+        const event = JSON.parse(line)
+        if (
+          event.type === 'session/end-seed' &&
+          event.data &&
+          typeof event.data === 'object' &&
+          event.data.inherited === true &&
+          typeof event.seq === 'number' &&
+          event.seq > inheritedUntil
+        ) {
+          inheritedUntil = event.seq
+        }
+      } catch {
+        /* a damaged marker line is ignored like any other unreadable line */
+      }
+    }
+  }
+  let record = previous
+  const restart =
+    !record ||
+    record.size > file.size ||
+    (record.path !== undefined && record.path !== file.path) ||
+    inheritedUntil > previousInherited
+  if (restart) {
+    record = {
+      size: 0,
+      mtimeMs: 0,
+      lastSeq: -1,
+      cwd: '',
+      days: {},
+      turn: usageZeroBucket(),
+      path: file.path,
+      subagent: false,
+      inheritedUntil: -1
+    }
+    cache.sessions[file.id] = record
+  }
   const lastSeq = typeof record.lastSeq === 'number' ? record.lastSeq : -1
   let maxSeq = lastSeq
   let turn = record.turn && record.turn.peak ? record.turn : usageZeroBucket()
   const days = record.days && typeof record.days === 'object' ? record.days : {}
   let cwd = typeof record.cwd === 'string' ? record.cwd : ''
+  let subagent = record.subagent === true
   for (let index = 0; index < lines.length; index += 1) {
     const line = lines[index]
     if (line === '') continue
@@ -424,6 +473,7 @@ async function scanOneUsageFile(cache, file) {
         try {
           const header = JSON.parse(line)
           if (typeof header.cwd === 'string') cwd = header.cwd
+          subagent = header.origin === 'subagent'
         } catch {
           /* a damaged header does not stop the scan */
         }
@@ -439,6 +489,10 @@ async function scanOneUsageFile(cache, file) {
     }
     const seq = typeof event.seq === 'number' ? event.seq : -1
     if (seq <= lastSeq) continue
+    if (seq <= inheritedUntil) {
+      if (seq > maxSeq) maxSeq = seq
+      continue
+    }
     if (seq > maxSeq) maxSeq = seq
     if (event.type === 'turn/start') {
       turn = usageZeroBucket()
@@ -458,6 +512,8 @@ async function scanOneUsageFile(cache, file) {
   record.mtimeMs = file.mtimeMs
   record.path = file.path
   record.cwd = cwd
+  record.subagent = subagent
+  record.inheritedUntil = inheritedUntil
   record.days = days
   record.turn = turn
 }
@@ -506,8 +562,13 @@ function usageAggregate(cache, options) {
     for (const [key, bucket] of Object.entries(record.days || {})) {
       if (key >= startKey) usageAddBucket(daySum, bucket)
     }
-    usageAddBucket(all, daySum)
-    if (projectPath !== '' && usagePathOf(record.cwd) === projectPath) usageAddBucket(project, daySum)
+    // Only top-level sessions are listed in the workspace sidebar. Subagent
+    // logs are one call body per worker; counting them would inflate "all
+    // projects" and "this project" beyond what the user sees as sessions.
+    if (record.subagent !== true) {
+      usageAddBucket(all, daySum)
+      if (projectPath !== '' && usagePathOf(record.cwd) === projectPath) usageAddBucket(project, daySum)
+    }
     if (id === options.activeSessionId) {
       usageAddBucket(session, daySum)
       usageAddBucket(last, record.turn || usageZeroBucket())

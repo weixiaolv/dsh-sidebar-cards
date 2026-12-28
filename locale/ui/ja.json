@@ -144,7 +144,7 @@
   "usage.project": "このプロジェクト",
   "usage.session": "このセッション",
   "usage.last": "このセッションの直近のやり取り",
-  "usage.scopeHint": "選択した期間に記録された使用量",
+  "usage.scopeHint": "選択した期間のトップレベルセッションの使用量（サブエージェントとフォークの継承履歴は含みません）",
   "usage.priceNote": "DeepSeek Flash の定価による概算（ピークは通常料金、オフピークは半額）",
   "options.cards": "カード",
   "options.cardPlugins": "プラグインカード",

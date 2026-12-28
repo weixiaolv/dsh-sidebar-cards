@@ -144,7 +144,7 @@
   "usage.project": "Este proyecto",
   "usage.session": "Esta sesión",
   "usage.last": "Último intercambio",
-  "usage.scopeHint": "Uso registrado en el periodo elegido",
+  "usage.scopeHint": "Sesiones de nivel superior en el periodo elegido (sin subagentes ni historial heredado de forks)",
   "usage.priceNote": "Coste estimado según la tarifa de DeepSeek Flash (punta tarifa completa / valle mitad)",
   "options.cards": "Tarjetas",
   "options.cardPlugins": "Tarjeta de plugins",
