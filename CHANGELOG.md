@@ -4,6 +4,24 @@ All notable changes to this plugin. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.9.0] — 2026-12-28
+
+### Added
+
+- **Usage card (optional)** — enable it from Workspaces → view options → Cards. A 1 / 3 / 7 /
+  30-day range shows token usage and an estimated cost (DeepSeek Flash list price) for all
+  projects, the current project, the current session, and the current session's last turn.
+- **Optional cards** — Plugins and Files can be switched off from the same Cards section
+  (both on by default); Usage is off by default.
+- **Card reordering** — drag the grip at the left of a card header onto another card to move
+  it before or after that card; the order persists (`cardOrder`).
+
+### Changed
+
+- Layout sizing is order-agnostic: the Workspaces card still flex-fills and absorbs height,
+  any other visible card can be resized via the splitter below it.
+- State adds `cardOrder`, `cardsShow`, `usageDays`, `usageCollapsed` and a fourth pin slot.
+
 ## [0.8.6] — 2026-12-28
 
 ### Documentation

@@ -136,5 +136,18 @@
   "options.favoriteOnly": "Favorites only",
   "workspace.noFavorites": "No favorite workspaces yet",
   "options.favoriteOnlyOff": "Show all workspaces",
-  "files.revealFailed": "Could not reveal the path"
+  "files.revealFailed": "Could not reveal the path",
+  "card.usage": "Usage",
+  "card.drag": "Drag to reorder",
+  "usage.days": "{n}d",
+  "usage.all": "All projects",
+  "usage.project": "This project",
+  "usage.session": "This session",
+  "usage.last": "Last exchange",
+  "usage.scopeHint": "Sessions active in the selected window",
+  "usage.priceNote": "Cost estimate at DeepSeek Flash list price",
+  "options.cards": "Cards",
+  "options.cardPlugins": "Plugins card",
+  "options.cardFiles": "Project files card",
+  "options.cardUsage": "Usage card"
 }

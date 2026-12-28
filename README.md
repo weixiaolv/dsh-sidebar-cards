@@ -17,6 +17,12 @@ plugin management, and project file management — all in one column.
   (`5 min`, `3 h`, `23 d`) instead of a session count.
 - **Keyboard navigation** — in the Files card, ↑/↓ move between rows, → expands a folder
   or enters it, ← closes it or goes to the parent folder, and Enter opens the preview.
+- **Usage card (optional, off by default)** — switch it on in Workspaces → view options →
+  *Cards*. Pick 1 / 3 / 7 / 30 days and see token totals plus an estimated cost for all
+  projects, this project, this session, and this session's last exchange.
+- **Optional cards & order** — the Plugins and Project files cards can be turned off from
+  the same *Cards* section (both default on). Drag the grip at the left of any card header
+  to reorder the cards; the order is remembered.
 
 ## Install
 
@@ -46,6 +52,8 @@ scrolling area, which this layout follows.
 - **Files** — the current project's tree, one level at a time, with preview following,
   arrow-key navigation (↑/↓ select, → opens or enters a folder, ← closes a folder and
   then goes to its parent), and copy/open actions.
+- **Usage** — an optional fourth card with token usage and an estimated cost (all projects,
+  this project, this session, last exchange) over a 1/3/7/30-day window.
 - **One switch** at the bottom right flips between these cards and the shipped sidebar at
   any time. Everything is reversible: the brand row, the new-session button and the settings
   entry stay native, and switching back leaves no trace.
@@ -65,6 +73,7 @@ scrolling area, which this layout follows.
 | Language | Every label ships in nine languages: English, Simplified and Traditional Chinese, Japanese, French, German, Spanish, Portuguese and Russian. The default follows the browser — zh-CN/SG to Simplified, zh-TW/HK/MO to Traditional, ja/fr/de/es/pt/ru to their own, anything else to English. In the Workspaces card's view options a Language row shows the language in force and opens a menu beside it holding “follow browser” and the nine languages |
 | Plugins | Collects every panel and shortcut entry; your own groups, drag to regroup, hide / restore, click to open; its menu also opens the plugin list and starts a Creator session with a sidebar-plugin draft; collapsed by default |
 | Files | The current project's tree, root taken from the session you are looking at. Folders load on demand and sort before files, each file with a type-coloured icon. A click selects a file and opens its preview; ⌘/Ctrl-click toggles and Shift-click extends the selection. Keyboard: ↑/↓ move the cursor over every visible row (folders and files), → expands a closed folder or enters an open one, ← closes an open folder (press again to go to its parent), Enter opens the file. The tree follows the file being previewed — highlighted row, closed folders opening — and the options menu turns that following off. The tree refreshes on its own while the card is open — a file removed in Finder disappears without folding anything you had open. Right-click (or the row's ⋯) offers rename, delete and copy path for any file or folder, opens a file in the system's default application, and makes a new file or folder inside any folder (it opens straight in rename); delete moves the entry to the system trash (Trash on macOS, Recycle Bin on Windows), never unlinks it. The header copies the selected paths; the options menu offers reveal in Finder / File Explorer, open with the system default (labelled with the application's own name and icon when the system reports them), copy file paths or the project path, and expand / collapse all |
+| Usage (optional) | Off by default; enable it from Workspaces → view options → Cards. Range chips 1 / 3 / 7 / 30 days; shows tokens and an estimated cost for all projects, this project, this session and this session's last exchange. |
 
 ## Settings
 

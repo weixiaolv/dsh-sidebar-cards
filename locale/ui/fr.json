@@ -136,5 +136,18 @@
   "options.favoriteOnly": "Favoris uniquement",
   "workspace.noFavorites": "Aucun espace de travail favori",
   "options.favoriteOnlyOff": "Afficher tous les espaces de travail",
-  "files.revealFailed": "Impossible de révéler le chemin"
+  "files.revealFailed": "Impossible de révéler le chemin",
+  "card.usage": "Consommation",
+  "card.drag": "Glisser pour réordonner",
+  "usage.days": "{n} j",
+  "usage.all": "Tous les projets",
+  "usage.project": "Ce projet",
+  "usage.session": "Cette session",
+  "usage.last": "Dernier échange",
+  "usage.scopeHint": "Sessions actives sur la période choisie",
+  "usage.priceNote": "Coût estimé au tarif DeepSeek Flash",
+  "options.cards": "Cartes",
+  "options.cardPlugins": "Carte Plugins",
+  "options.cardFiles": "Carte fichiers du projet",
+  "options.cardUsage": "Carte consommation"
 }

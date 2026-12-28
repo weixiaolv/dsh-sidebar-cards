@@ -214,6 +214,10 @@ function normalizeState(raw) {
     'pluginHidden',
     'pluginShowHidden',
     'filesCollapsed',
+    'usageCollapsed',
+    'usageDays',
+    'cardOrder',
+    'cardsShow',
     'updatedAt'
   ]
   for (const key of allowed) {

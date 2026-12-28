@@ -136,5 +136,18 @@
   "options.favoriteOnly": "Nur Favoriten",
   "workspace.noFavorites": "Noch keine favorisierten Arbeitsbereiche",
   "options.favoriteOnlyOff": "Alle Arbeitsbereiche anzeigen",
-  "files.revealFailed": "Pfad konnte nicht angezeigt werden"
+  "files.revealFailed": "Pfad konnte nicht angezeigt werden",
+  "card.usage": "Verbrauch",
+  "card.drag": "Zum Sortieren ziehen",
+  "usage.days": "{n} T.",
+  "usage.all": "Alle Projekte",
+  "usage.project": "Dieses Projekt",
+  "usage.session": "Diese Sitzung",
+  "usage.last": "Letzter Austausch",
+  "usage.scopeHint": "Aktive Sitzungen im gewählten Zeitraum",
+  "usage.priceNote": "Kostenschätzung nach DeepSeek-Flash-Listenpreis",
+  "options.cards": "Karten",
+  "options.cardPlugins": "Plugins-Karte",
+  "options.cardFiles": "Projektdateien-Karte",
+  "options.cardUsage": "Verbrauchskarte"
 }

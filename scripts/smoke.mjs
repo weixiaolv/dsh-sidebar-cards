@@ -171,8 +171,10 @@ else if (captured.id !== 'dsh-sidebar-cards') fail('unexpected module id: ' + ca
 
 let rootComponent
 let switchComponent
+let exportsForTest
 if (captured !== undefined) {
   let exportsObj
+  exportsForTest = undefined
   try {
     exportsObj = captured.factory(requireStub)
   } catch (error) {
@@ -205,6 +207,7 @@ if (captured !== undefined) {
       connection: { rpc: { call: async () => null } },
       reflect: { provide: () => () => {} }
     }
+    exportsForTest = exportsObj
     try {
       exportsObj.apply(ctx)
     } catch (error) {
@@ -282,6 +285,31 @@ if (rootComponent !== undefined) {
   }
 }
 
+// The Usage card is off by default: switch it on for one render to make sure the
+// whole card (range chips, four rows, price note) builds without throwing.
+if (rootComponent !== undefined && exportsForTest && exportsForTest.__test && typeof exportsForTest.__test.setState === 'function') {
+  const test = exportsForTest.__test
+  const before = test.getState()
+  try {
+    test.setState({ cardsShow: { plugins: true, files: true, usage: true } })
+    HookState.index = 0
+    const tree = rootComponent({
+      workspacesStore: emptyStore,
+      sessionsStore: emptyStore,
+      pluginEntriesStore: emptyStore,
+      actions: {},
+      wide: true,
+      width: 320
+    })
+    renderTree(tree, 0)
+    ok('usage card renders when enabled')
+  } catch (error) {
+    fail('usage card threw: ' + error.message)
+  } finally {
+    test.setState({ cardsShow: before.cardsShow })
+  }
+}
+
 if (switchComponent !== undefined) {
   try {
     HookState.index = 0
@@ -340,9 +368,22 @@ function behaviourChecks(exportsObj) {
   check('favorites sanitize', test.sanitize({ favorites: ['a', 'a', 'b', ''], favoriteOnly: true }).favorites, ['a', 'b'])
   check('favoriteOnly normalize', test.sanitize({ favoriteOnly: 'yes' }).favoriteOnly, false)
 
+  // optional cards: defaults, normalised order, days clamp
+  check('cardsShow defaults', test.sanitize({}).cardsShow, { plugins: true, files: true, usage: false })
+  check('cardOrder normalise', test.sanitize({ cardOrder: ['usage', 'bogus', 'usage'] }).cardOrder, ['usage', 'workspaces', 'plugins', 'files'])
+  check('usageDays clamp', test.sanitize({ usageDays: 0 }).usageDays, 1)
+
+  // usage aggregation: bucket names map from the projection, price is per million
+  const sum = test.usageAdd(test.usageAdd(test.usageEmpty(), { uncachedInputTokens: 1000000, outputTokens: 1000000 }), { cacheReadTokens: 1000000 })
+  check('usage tokens', test.usageTokens(sum), 3000000)
+  check('usage cost', Math.round(test.usageCost(sum) * 1000) / 1000, 10.04)
+  const last = test.usageEventAdd(test.usageEmpty(), { type: 'assistant/message', data: { usage: { inputTokens: 100, outputTokens: 50 } } })
+  check('usage event tokens', test.usageTokens(last), 150)
+  check('usage format', test.formatUsageTokens(1500000), '1.50M')
+
   // pins from another layout must not survive
   const sanitized = test.sanitize({ layoutVersion: 3, panelPins: { files: 500 } })
-  check('layoutVersion drops pins', sanitized.panelPins, { workspaces: null, plugins: null, files: null })
+  check('layoutVersion drops pins', sanitized.panelPins, { workspaces: null, plugins: null, files: null, usage: null })
   check('layoutVersion kept', test.sanitize({ layoutVersion: 4 }).layoutVersion, 4)
 }
 

@@ -136,5 +136,18 @@
   "options.favoriteOnly": "Только избранные",
   "workspace.noFavorites": "Избранных рабочих пространств пока нет",
   "options.favoriteOnlyOff": "Показать все рабочие пространства",
-  "files.revealFailed": "Не удалось показать путь"
+  "files.revealFailed": "Не удалось показать путь",
+  "card.usage": "Расход",
+  "card.drag": "Перетащите, чтобы изменить порядок",
+  "usage.days": "{n} д",
+  "usage.all": "Все проекты",
+  "usage.project": "Этот проект",
+  "usage.session": "Эта сессия",
+  "usage.last": "Последний обмен",
+  "usage.scopeHint": "Сессии, активные в выбранный период",
+  "usage.priceNote": "Оценка стоимости по тарифам DeepSeek Flash",
+  "options.cards": "Карточки",
+  "options.cardPlugins": "Карточка плагинов",
+  "options.cardFiles": "Карточка файлов проекта",
+  "options.cardUsage": "Карточка расхода"
 }

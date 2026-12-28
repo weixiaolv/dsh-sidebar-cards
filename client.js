@@ -165,6 +165,19 @@ function build(require) {
 			"plugins.showHidden": "Show hidden entries",
 			"plugins.showHiddenCount": "Show hidden entries ({n})",
 			"card.files": "Files",
+			"card.usage": "Usage",
+			"card.drag": "Drag to reorder",
+			"usage.days": "{n}d",
+			"usage.all": "All projects",
+			"usage.project": "This project",
+			"usage.session": "This session",
+			"usage.last": "Last exchange",
+			"usage.scopeHint": "Sessions active in the selected window",
+			"usage.priceNote": "Cost estimate at DeepSeek Flash list price",
+			"options.cards": "Cards",
+			"options.cardPlugins": "Plugins card",
+			"options.cardFiles": "Project files card",
+			"options.cardUsage": "Usage card",
 			"files.noSession": "Open a session to browse its files",
 			"files.loading": "Reading…",
 			"files.empty": "Empty folder",
@@ -456,6 +469,8 @@ function build(require) {
 
 		/* -------------------------------------------------------------- state */
 
+		const CARD_KEYS = ['workspaces', 'plugins', 'files', 'usage']
+
 		const DEFAULTS = {
 			version: 1,
 			mode: 'cards',
@@ -467,7 +482,7 @@ function build(require) {
 			workspaceCollapsed: false,
 			layoutVersion: 4,
 			filesFollow: true,
-			panelPins: { workspaces: null, plugins: null, files: null },
+			panelPins: { workspaces: null, plugins: null, files: null, usage: null },
 			workspaceSort: 'manual',
 			workspaceSortDir: 'asc',
 			favorites: [],
@@ -478,7 +493,11 @@ function build(require) {
 			pluginAssign: {},
 			pluginHidden: [],
 			pluginShowHidden: false,
-			filesCollapsed: false
+			filesCollapsed: false,
+			usageCollapsed: false,
+			usageDays: 1,
+			cardOrder: ['workspaces', 'plugins', 'files', 'usage'],
+			cardsShow: { plugins: true, files: true, usage: false }
 		}
 
 		function sanitize(raw) {
@@ -515,10 +534,10 @@ function build(require) {
 				layoutVersion: 4,
 				filesFollow: merged.filesFollow !== false,
 				panelPins: (() => {
-					if (merged.layoutVersion !== 4) return { workspaces: null, plugins: null, files: null }
+					if (merged.layoutVersion !== 4) return { workspaces: null, plugins: null, files: null, usage: null }
 					const raw = merged.panelPins && typeof merged.panelPins === 'object' ? merged.panelPins : {}
 					const pick = (key) => (typeof raw[key] === 'number' && raw[key] > 0 ? Math.round(raw[key]) : null)
-					return { workspaces: pick('workspaces'), plugins: pick('plugins'), files: pick('files') }
+					return { workspaces: pick('workspaces'), plugins: pick('plugins'), files: pick('files'), usage: pick('usage') }
 				})(),
 				workspaceSort: ['manual', 'name', 'time'].indexOf(merged.workspaceSort) === -1 ? 'manual' : merged.workspaceSort,
 				workspaceSortDir: merged.workspaceSortDir === 'desc' ? 'desc' : 'asc',
@@ -532,7 +551,25 @@ function build(require) {
 				pluginAssign: asRecord(merged.pluginAssign),
 				pluginHidden: Array.isArray(merged.pluginHidden) ? merged.pluginHidden.filter((v) => typeof v === 'string') : [],
 				pluginShowHidden: merged.pluginShowHidden === true,
-				filesCollapsed: merged.filesCollapsed === true
+				filesCollapsed: merged.filesCollapsed === true,
+				usageCollapsed: merged.usageCollapsed === true,
+				usageDays: (() => {
+					const value = Math.round(Number(merged.usageDays))
+					return Number.isFinite(value) && value >= 1 && value <= 365 ? value : 1
+				})(),
+				// Optional cards: Plugins and Files default on, Usage default off. The
+				// canonical order always lists all four so a hidden card keeps its slot.
+				cardOrder: (() => {
+					const input = Array.isArray(merged.cardOrder) ? merged.cardOrder : []
+					const out = []
+					for (const key of input) if (CARD_KEYS.indexOf(key) !== -1 && out.indexOf(key) === -1) out.push(key)
+					for (const key of CARD_KEYS) if (out.indexOf(key) === -1) out.push(key)
+					return out
+				})(),
+				cardsShow: (() => {
+					const raw = merged.cardsShow && typeof merged.cardsShow === 'object' ? merged.cardsShow : {}
+					return { plugins: raw.plugins !== false, files: raw.files !== false, usage: raw.usage === true }
+				})()
 			}
 		}
 
@@ -1247,6 +1284,20 @@ function build(require) {
 			return h(
 				'div',
 				{ className: 'dsc-cardhead' },
+				props.drag === undefined
+					? null
+					: h(
+							'span',
+							{
+								className: 'dsc-cardgrip',
+								draggable: true,
+								title: t('card.drag'),
+								'aria-label': t('card.drag'),
+								onDragStart: props.drag.onDragStart,
+								onDragEnd: props.drag.onDragEnd
+							},
+							h(Icon, { name: 'grip', size: 12 })
+						),
 				h(
 					'button',
 					{
@@ -1544,7 +1595,8 @@ function build(require) {
 						title: t('card.plugins'),
 						open,
 						count: totalVisible,
-						onToggle: () => setPlugin({ pluginCollapsed: open })
+						onToggle: () => setPlugin({ pluginCollapsed: open }),
+						drag: props.drag
 					},
 					h(IconButton, {
 						name: 'sliders',
@@ -3072,7 +3124,8 @@ function build(require) {
 						title: t('card.files'),
 						open,
 						count: rootReady ? dirs[workspacePath].entries.length : undefined,
-						onToggle: () => setState({ filesCollapsed: open })
+						onToggle: () => setState({ filesCollapsed: open }),
+						drag: props.drag
 					},
 					h(IconButton, {
 						name: 'more',
@@ -3822,7 +3875,8 @@ function build(require) {
 						title: t('card.workspaces'),
 						open,
 						count: workspaces.length,
-						onToggle: () => setState({ workspaceCollapsed: open })
+						onToggle: () => setState({ workspaceCollapsed: open }),
+						drag: props.drag
 					},
 					h(
 						'button',
@@ -3915,7 +3969,23 @@ function build(require) {
 												onSelect: () => setState({ lang: entry.code })
 											}))
 										]
-									}
+									},
+									{ separator: true },
+									{ header: true, label: t('options.cards') },
+									...[
+										['plugins', t('options.cardPlugins')],
+										['files', t('options.cardFiles')],
+										['usage', t('options.cardUsage')]
+									].map((entry) => ({
+										label: entry[1],
+										trailing: (stateNow.cardsShow || {})[entry[0]] !== false ? '✓' : '',
+										onSelect: () =>
+											setState({
+												cardsShow: Object.assign({}, stateNow.cardsShow || {}, {
+													[entry[0]]: (stateNow.cardsShow || {})[entry[0]] === false
+												})
+											})
+									}))
 								]
 							})
 						}
@@ -4176,13 +4246,242 @@ function build(require) {
 			}
 		}
 
-		const CARD_ORDER = ['workspaces', 'plugins', 'files']
 		// The workspace floor keeps the title row, the filter and a few rows visible;
 		// it matches the old content-based minimum, so dragging cannot shrink the
 		// list further than it used to.
-		const CARD_MIN = { workspaces: 200, plugins: 72, files: 96 }
+		const CARD_MIN = { workspaces: 200, plugins: 72, files: 96, usage: 96 }
 		const SPLITTER_PX = 8
 		const MAX_EXPAND_PX = 200
+
+
+		/* ----------------------------------------------------------- usage card */
+
+		// DeepSeek Flash list price (CNY per million tokens, peak hours, Dec 2026):
+		// cache miss ¥2, cache hit ¥0.04, output ¥8; a cache write bills like a
+		// cache miss. This is an estimate, not a billing record.
+		const USAGE_PRICE = { input: 2, cacheRead: 0.04, cacheWrite: 2, output: 8 }
+
+		const usageEmpty = () => ({ uncached: 0, cacheRead: 0, cacheWrite: 0, output: 0 })
+
+		function usageAdd(sum, value) {
+			if (value === null || value === undefined || typeof value !== 'object') return sum
+			return {
+				uncached: sum.uncached + (Number(value.uncachedInputTokens) || 0),
+				cacheRead: sum.cacheRead + (Number(value.cacheReadTokens) || 0),
+				cacheWrite: sum.cacheWrite + (Number(value.cacheWriteTokens) || 0),
+				output: sum.output + (Number(value.outputTokens) || 0)
+			}
+		}
+
+		function usageEventAdd(sum, event) {
+			if (event === null || event === undefined || event.type !== 'assistant/message') return sum
+			const data = event.data && typeof event.data === 'object' ? event.data : {}
+			const used = data.usage
+			if (used === null || used === undefined || typeof used !== 'object') return sum
+			return {
+				uncached: sum.uncached + (Number(used.inputTokens) || 0),
+				cacheRead: sum.cacheRead + (Number(used.cacheReadTokens) || 0),
+				cacheWrite: sum.cacheWrite + (Number(used.cacheWriteTokens) || 0),
+				output: sum.output + (Number(used.outputTokens) || 0)
+			}
+		}
+
+		const usageTokens = (sum) => sum.uncached + sum.cacheRead + sum.cacheWrite + sum.output
+		const usageCost = (sum) =>
+			(sum.uncached * USAGE_PRICE.input +
+				sum.cacheRead * USAGE_PRICE.cacheRead +
+				sum.cacheWrite * USAGE_PRICE.cacheWrite +
+				sum.output * USAGE_PRICE.output) /
+			1000000
+
+		function formatUsageTokens(count) {
+			const n = Number(count) || 0
+			if (n >= 1000000000) return (n / 1000000000).toFixed(2) + 'B'
+			if (n >= 1000000) return (n / 1000000).toFixed(2) + 'M'
+			if (n >= 1000) return (n / 1000).toFixed(1) + 'k'
+			return String(Math.round(n))
+		}
+
+		function formatUsageCost(value) {
+			const n = Number(value) || 0
+			if (n >= 100) return '¥' + n.toFixed(0)
+			if (n >= 1) return '¥' + n.toFixed(2)
+			if (n === 0) return '¥0'
+			return '¥' + n.toFixed(4)
+		}
+
+		const USAGE_DAYS = [1, 3, 7, 30]
+
+		function UsageCard(props) {
+			const stateNow = useStateTick()
+			const wsSnap = useStoreSnapshot(props.workspacesStore) || {}
+			const sSnap = useStoreSnapshot(props.sessionsStore) || {}
+			const [lastUsage, setLastUsage] = React.useState(null)
+
+			const activeSessionId = React.useMemo(() => {
+				const byId = sSnap.byId || {}
+				for (const id of sSnap.ids || []) {
+					const summary = byId[id]
+					if (summary && summary.retainedBy && summary.retainedBy.mainView > 0) return id
+				}
+				return undefined
+			}, [sSnap])
+
+			const workspaces = Array.isArray(wsSnap.items) ? wsSnap.items : []
+			let activeWorkspace
+			if (activeSessionId !== undefined) {
+				for (const workspace of workspaces) {
+					if ((workspace.sessionIds || []).indexOf(activeSessionId) !== -1) {
+						activeWorkspace = workspace
+						break
+					}
+				}
+			}
+
+			const days = stateNow.usageDays || 1
+			const cutoff = Date.now() - days * 86400000
+			const byId = sSnap.byId || {}
+			const usageValueOf = (summary) => {
+				if (summary === null || summary === undefined) return undefined
+				const fromValue = summary.projectionValues ? summary.projectionValues.tokenUsage : undefined
+				if (fromValue !== undefined) return fromValue
+				const stores = sSnap.projectionsBySession
+				const store = stores ? stores[summary.id] : undefined
+				return store && store.values ? store.values.tokenUsage : undefined
+			}
+
+			const rows = (sSnap.ids || []).map((id) => byId[id]).filter((row) => row !== undefined && row.blank !== true)
+			const activeRows = rows.filter((row) => (timeOf(row.updatedAt) || 0) >= cutoff)
+
+			let all = usageEmpty()
+			for (const row of activeRows) all = usageAdd(all, usageValueOf(row))
+
+			let project = usageEmpty()
+			if (activeWorkspace !== undefined) {
+				const ids = activeWorkspace.sessionIds || []
+				for (const id of ids) {
+					const row = byId[id]
+					if (row === undefined || row.blank === true) continue
+					if ((timeOf(row.updatedAt) || 0) < cutoff) continue
+					project = usageAdd(project, usageValueOf(row))
+				}
+			}
+
+			const activeRow = activeSessionId === undefined ? undefined : byId[activeSessionId]
+			const session = usageAdd(usageEmpty(), usageValueOf(activeRow))
+
+			const updatedAt = activeRow === undefined ? undefined : activeRow.updatedAt
+			const usageStamp = activeRow === undefined ? '' : JSON.stringify(usageValueOf(activeRow) || null)
+
+			React.useEffect(() => {
+				if (activeSessionId === undefined) {
+					setLastUsage(null)
+					return undefined
+				}
+				let cancelled = false
+				const controller = new AbortController()
+				const run = async () => {
+					try {
+						const remote = safeService('remote')
+						if (!remote || !remote.session || typeof remote.session.events !== 'function') {
+							if (!cancelled) setLastUsage(null)
+							return
+						}
+						let beforeSeq
+						let sum = usageEmpty()
+						let found = false
+						for (let page = 0; page < 6; page += 1) {
+							const request = { address: { kind: 'session', sessionId: activeSessionId }, maxMessages: 200 }
+							if (beforeSeq !== undefined) request.beforeSeq = beforeSeq
+							const result = await remote.session.events(request, controller.signal)
+							if (!result || result.ok !== true) break
+							const value = result.value || {}
+							const records = Array.isArray(value.records) ? value.records : []
+							const events = records.map((record) => record && record.event).filter(Boolean)
+							let boundary = -1
+							for (let index = events.length - 1; index >= 0; index -= 1) {
+								if (events[index].type === 'turn/start') {
+									boundary = index
+									break
+								}
+							}
+							if (boundary !== -1) {
+								for (let index = boundary; index < events.length; index += 1) sum = usageEventAdd(sum, events[index])
+								found = true
+								break
+							}
+							for (const event of events) sum = usageEventAdd(sum, event)
+							if (!value.hasMore || events.length === 0) break
+							beforeSeq = events[0].seq
+						}
+						if (!cancelled) setLastUsage(found || usageTokens(sum) > 0 ? sum : null)
+					} catch {
+						/* leave the last exchange as "—" when the log cannot be read */
+					}
+				}
+				run()
+				return () => {
+					cancelled = true
+					controller.abort()
+				}
+			}, [activeSessionId, updatedAt, usageStamp])
+
+			const open = stateNow.usageCollapsed !== true
+			const line = (label, value, hint) =>
+				h(
+					'div',
+					{ className: 'dsc-usagerow', title: hint },
+					h('span', { className: 'dsc-usagelabel' }, label),
+					h(
+						'span',
+						{ className: 'dsc-usagevalue' },
+						h('span', { className: 'dsc-usagetokens' }, formatUsageTokens(usageTokens(value))),
+						h('span', { className: 'dsc-usagecost' }, formatUsageCost(usageCost(value)))
+					)
+				)
+
+			return h(
+				'div',
+				{
+					'data-card': 'usage',
+					className: 'dsc-card dsc-usagecard' + (open ? '' : ' dsc-usagecard-collapsed'),
+					style: open ? props.style : undefined
+				},
+				h(CardHeader, {
+					title: t('card.usage'),
+					open,
+					onToggle: () => setState({ usageCollapsed: open }),
+					drag: props.drag
+				}),
+				open
+					? h(
+							'div',
+							{ className: 'dsc-cardbody dsc-usagebody', 'data-card-body': true },
+							h(
+								'div',
+								{ className: 'dsc-usagerange' },
+								USAGE_DAYS.map((option) =>
+									h(
+										'button',
+										{
+											key: String(option),
+											type: 'button',
+											className: 'dsc-usagechip' + (days === option ? ' dsc-usagechip-on' : ''),
+											onClick: () => setState({ usageDays: option })
+										},
+										tf('usage.days', { n: option })
+									)
+								)
+							),
+							line(t('usage.all'), all, t('usage.scopeHint')),
+							line(t('usage.project'), project, t('usage.scopeHint')),
+							line(t('usage.session'), session),
+							line(t('usage.last'), lastUsage || usageEmpty()),
+							h('div', { className: 'dsc-usageprice' }, t('usage.priceNote'))
+						)
+					: null
+			)
+		}
 
 		/** Root behind the column's own boundary, so a crash shows text, not nothing. */
 		function RootShell(props) {
@@ -4191,6 +4490,12 @@ function build(require) {
 
 		function Root(props) {
 			const stateNow = useStateTick()
+			// Optional cards and their order: Workspaces is always there; Plugins and
+			// Files default on, Usage defaults off.
+			const cardsShow = stateNow.cardsShow || {}
+			const visibleOrder = (Array.isArray(stateNow.cardOrder) ? stateNow.cardOrder : CARD_KEYS).filter(
+				(key) => key === 'workspaces' || cardsShow[key] !== false
+			)
 			const wide = props.wide !== false
 			const activePanelId =
 				typeof props.usePanelInfo === 'function'
@@ -4209,13 +4514,17 @@ function build(require) {
 			const rootRef = React.useRef(null)
 			// How tall Plugins and Files need to be to show their rows: their automatic
 			// height (capped), and the floor a drag can shrink them to.
-			const [contentMins, setContentMins] = React.useState({ plugins: CARD_MIN.plugins, files: CARD_MIN.files })
+			const [contentMins, setContentMins] = React.useState({
+				plugins: CARD_MIN.plugins,
+				files: CARD_MIN.files,
+				usage: CARD_MIN.usage
+			})
 			React.useEffect(() => {
 				const root = rootRef.current
 				if (root === null) return
 				const next = Object.assign({}, contentMins)
 				let changed = false
-				for (const key of ['plugins', 'files']) {
+				for (const key of ['plugins', 'files', 'usage']) {
 					const body = root.querySelector('[data-card="' + key + '"] [data-card-body]')
 					let content = 0
 					if (body !== null) {
@@ -4230,7 +4539,7 @@ function build(require) {
 				}
 				if (changed) setContentMins(next)
 			})
-			const floorOf = (key) => (key === 'workspaces' ? CARD_MIN.workspaces : Math.max(CARD_MIN[key], contentMins[key] || 0))
+			const floorOf = (key) => (key === 'workspaces' ? CARD_MIN.workspaces : Math.max(CARD_MIN[key] || 0, contentMins[key] || 0))
 			// The column lives inside the sidebar's scroll area. `height: 100%` does
 			// not always resolve there, so the column is given the area's height until
 			// the area can size it: that keeps the flexible Workspaces card full and
@@ -4277,9 +4586,10 @@ function build(require) {
 			const collapsed = {
 				workspaces: stateNow.workspaceCollapsed === true,
 				plugins: stateNow.pluginCollapsed === true,
-				files: stateNow.filesCollapsed === true
+				files: stateNow.filesCollapsed === true,
+				usage: stateNow.usageCollapsed === true
 			}
-			const splitterShown = (index) => !(collapsed[CARD_ORDER[index]] && collapsed[CARD_ORDER[index + 1]])
+			const splitterShown = (index) => !(collapsed[visibleOrder[index]] && collapsed[visibleOrder[index + 1]])
 
 			const pins = stateNow.panelPins || {}
 			const pinOf = (key) => (typeof pins[key] === 'number' && pins[key] > 0 ? Math.round(pins[key]) : undefined)
@@ -4309,49 +4619,39 @@ function build(require) {
 			 * absorbs the difference. The budget stops at the workspace floor, so a drag
 			 * can never push the column past its own height.
 			 */
+			/**
+			 * Resizing always changes the card below the dragged divider; the flexible
+			 * Workspaces card absorbs the difference. When Workspaces itself is below the
+			 * divider (after reordering), the above card is resized instead. The budget
+			 * keeps the Workspaces floor, so a drag can never overflow the column.
+			 */
 			const dragSplitter = (index, delta) => {
-				const above = CARD_ORDER[index]
-				const below = CARD_ORDER[index + 1]
-				const aboveOpen = !collapsed[above]
-				const belowOpen = !collapsed[below]
-				if (!aboveOpen && !belowOpen) return
+				const above = visibleOrder[index]
+				const below = visibleOrder[index + 1]
+				if (above === undefined || below === undefined) return
+				if (collapsed[above] && collapsed[below]) return
 				if (dragStartRef.current === null || dragStartRef.current.index !== index) {
-					dragStartRef.current = {
-						index,
-						above: measureCard(above),
-						below: measureCard(below),
-						files: measureCard('files'),
-						column: measureColumn()
+					const target = below === 'workspaces' ? above : below
+					const sign = below === 'workspaces' ? 1 : -1
+					const column = measureColumn() || 800
+					const wsMin = visibleOrder.indexOf('workspaces') !== -1 ? CARD_MIN.workspaces : 0
+					let others = 0
+					for (const key of visibleOrder) {
+						if (key !== 'workspaces' && key !== target) others += measureCard(key)
 					}
+					const max = Math.max(floorOf(target), column - others - wsMin - 20)
+					dragStartRef.current = { index, target, sign, startHeight: measureCard(target), max }
 				}
 				const start = dragStartRef.current
-				const workspaceOpen = !collapsed.workspaces
-				const column = start.column > 0 ? start.column : 800
-				const othersMax = Math.max(floorOf('plugins') + floorOf('files'), column - (workspaceOpen ? CARD_MIN.workspaces : 0) - 20)
+				const height = Math.max(floorOf(start.target), Math.min(start.max, start.startHeight + start.sign * delta))
+				if (Math.abs(height - start.startHeight) < 0.5) return
 				const next = Object.assign({}, getState().panelPins)
-				if (index === 0) {
-					// Workspaces stays flexible; the divider moves by resizing Plugins.
-					const budget = othersMax - measureCard('files')
-					const plugins = Math.max(floorOf('plugins'), Math.min(start.below - delta, budget))
-					if (Math.abs(plugins - start.below) < 0.5) return
-					next.workspaces = null
-					next.plugins = Math.round(plugins)
-				} else {
-					// Dragging this divider changes the Files card only: its top edge is the
-					// line being dragged, while Plugins keeps its size and simply moves with
-					// it. Growing takes the space from the flexible Workspaces card.
-					const pluginHeight = start.above > 0 ? start.above : floorOf('plugins')
-					const budget = othersMax - pluginHeight
-					const files = Math.max(floorOf('files'), Math.min(start.below - delta, budget))
-					if (Math.abs(files - start.below) < 0.5) return
-					next.plugins = Math.round(pluginHeight)
-					next.files = Math.round(files)
-				}
+				next[start.target] = Math.round(height)
 				setState({ panelPins: next })
 			}
 
 			/** Double click on a divider: every card goes back to automatic. */
-			const resetSizes = () => setState({ panelPins: { workspaces: null, plugins: null, files: null } })
+			const resetSizes = () => setState({ panelPins: { workspaces: null, plugins: null, files: null, usage: null } })
 
 			const cardStyle = (key) => {
 				const pin = pinOf(key)
@@ -4424,53 +4724,118 @@ function build(require) {
 				)
 			}
 
+			const dragCardRef = React.useRef(null)
+
+			/** A card header grip is being dragged: drop it onto another card to reorder. */
+			const cardDrag = (key) => ({
+				onDragStart: (event) => {
+					dragCardRef.current = key
+					try {
+						event.dataTransfer.effectAllowed = 'move'
+						event.dataTransfer.setData('text/plain', 'card:' + key)
+					} catch {
+						/* some browsers need a try around dataTransfer */
+					}
+				},
+				onDragEnd: () => {
+					dragCardRef.current = null
+				}
+			})
+
+			const dropOnCard = (event) => {
+				const from = dragCardRef.current
+				dragCardRef.current = null
+				if (from === null) return
+				event.preventDefault()
+				const element = event.target && typeof event.target.closest === 'function' ? event.target.closest('[data-card]') : null
+				const onto = element === null ? null : element.getAttribute('data-card')
+				if (onto === null || onto === from) return
+				const rect = element.getBoundingClientRect()
+				const after = event.clientY > rect.top + rect.height / 2
+				const current = (Array.isArray(stateNow.cardOrder) ? stateNow.cardOrder : CARD_KEYS).slice()
+				const fromIndex = current.indexOf(from)
+				if (fromIndex === -1) return
+				current.splice(fromIndex, 1)
+				let toIndex = current.indexOf(onto)
+				if (toIndex === -1) return
+				if (after) toIndex += 1
+				current.splice(toIndex, 0, from)
+				setState({ cardOrder: current })
+			}
+
+			const body = []
+			for (let index = 0; index < visibleOrder.length; index += 1) {
+				const key = visibleOrder[index]
+				if (key === 'workspaces') {
+					body.push(
+						h(CardBoundary, { key }, h(WorkspaceCard, {
+							workspacesStore: props.workspacesStore,
+							sessionsStore: props.sessionsStore,
+							statuses,
+							actions: props.actions,
+							style: cardStyle('workspaces'),
+							drag: cardDrag('workspaces')
+						}))
+					)
+				} else if (key === 'plugins') {
+					body.push(
+						h(CardBoundary, { key }, h(PluginCard, {
+							pluginEntriesStore: props.pluginEntriesStore,
+							activePanelId,
+							style: cardStyle('plugins'),
+							drag: cardDrag('plugins')
+						}))
+					)
+				} else if (key === 'files') {
+					body.push(
+						h(CardBoundary, { key }, h(FilesCard, {
+							workspacesStore: props.workspacesStore,
+							sessionsStore: props.sessionsStore,
+							style: cardStyle('files'),
+							drag: cardDrag('files')
+						}))
+					)
+				} else if (key === 'usage') {
+					body.push(h(CardBoundary, { key }, h(UsageCard, {
+						workspacesStore: props.workspacesStore,
+						sessionsStore: props.sessionsStore,
+						style: cardStyle('usage'),
+						drag: cardDrag('usage')
+					})))
+				}
+				if (index < visibleOrder.length - 1) {
+					body.push(
+						h(Splitter, {
+							key: 'split-' + index,
+							hidden: !splitterShown(index),
+							onStart: () => {
+								dragStartRef.current = null
+							},
+							onDrag: (delta) => dragSplitter(index, delta),
+							onEnd: () => {
+								dragStartRef.current = null
+							},
+							onReset: resetSizes
+						})
+					)
+				}
+			}
+
 			const cards = h(
 				'div',
 				{
 					className: 'dsc-root',
 					'data-sidebar-cards': 'cards',
 					ref: rootRef,
-					style: columnHeight > 0 ? { height: String(columnHeight) + 'px' } : undefined
+					style: columnHeight > 0 ? { height: String(columnHeight) + 'px' } : undefined,
+					onDragOver: (event) => {
+						if (dragCardRef.current === null) return
+						event.preventDefault()
+						if (event.dataTransfer) event.dataTransfer.dropEffect = 'move'
+					},
+					onDrop: dropOnCard
 				},
-				h(CardBoundary, null, h(WorkspaceCard, {
-					workspacesStore: props.workspacesStore,
-					sessionsStore: props.sessionsStore,
-					statuses,
-					actions: props.actions,
-					style: cardStyle('workspaces')
-				})),
-				h(Splitter, {
-					hidden: !splitterShown(0),
-					onStart: () => {
-						dragStartRef.current = null
-					},
-					onDrag: (delta) => dragSplitter(0, delta),
-					onEnd: () => {
-						dragStartRef.current = null
-					},
-					onReset: resetSizes
-				}),
-				h(CardBoundary, null, h(PluginCard, {
-					pluginEntriesStore: props.pluginEntriesStore,
-					activePanelId,
-					style: cardStyle('plugins')
-				})),
-				h(Splitter, {
-					hidden: !splitterShown(1),
-					onStart: () => {
-						dragStartRef.current = null
-					},
-					onDrag: (delta) => dragSplitter(1, delta),
-					onEnd: () => {
-						dragStartRef.current = null
-					},
-					onReset: resetSizes
-				}),
-				h(CardBoundary, null, h(FilesCard, {
-					workspacesStore: props.workspacesStore,
-					sessionsStore: props.sessionsStore,
-					style: cardStyle('files')
-				}))
+				body
 			)
 			return cards
 		}
@@ -4559,6 +4924,23 @@ function build(require) {
 .dsc-cardhead:hover .dsc-cardacts,.dsc-cardhead:focus-within .dsc-cardacts{opacity:1;pointer-events:auto}
 .dsc-cardhead:hover .dsc-headcount,.dsc-cardhead:focus-within .dsc-headcount{opacity:0}
 .dsc-cardbody{display:flex;flex-direction:column;min-height:0;overflow:auto;padding:0 4px 4px}
+.dsc-usagecard{flex:0 0 auto;min-height:0;overflow:hidden}
+.dsc-cardgrip{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;width:14px;height:20px;margin-left:2px;border-radius:4px;color:var(--dsw-alias-label-tertiary);opacity:.45;cursor:grab;transition:opacity .12s ease,background .12s ease}
+.dsc-cardhead:hover .dsc-cardgrip,.dsc-cardgrip:focus-visible{opacity:1}
+.dsc-cardgrip:hover{background:color-mix(in srgb,var(--dsw-alias-label-primary) 8%,transparent)}
+.dsc-cardgrip:active{cursor:grabbing}
+.dsc-usagebody{flex:1 1 auto;min-height:0;overflow:hidden}
+.dsc-usagerange{display:flex;gap:4px;align-items:center;height:26px;padding:0 2px}
+.dsc-usagechip{height:20px;padding:0 8px;border:0;border-radius:5px;background:transparent;color:var(--dsw-alias-label-tertiary);font:inherit;font-size:10.5px;cursor:pointer}
+.dsc-usagechip:hover{background:color-mix(in srgb,var(--dsw-alias-label-primary) 6%,transparent);color:var(--dsw-alias-label-secondary)}
+.dsc-usagechip-on{background:color-mix(in srgb,var(--dsw-alias-brand-primary) 12%,transparent);color:var(--dsw-alias-brand-primary);font-weight:600}
+.dsc-usagerow{display:flex;align-items:center;justify-content:space-between;gap:8px;height:23px;padding:0 2px;border-radius:4px}
+.dsc-usagerow:hover{background:color-mix(in srgb,var(--dsw-alias-label-primary) 4%,transparent)}
+.dsc-usagelabel{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11.5px;color:var(--dsw-alias-label-secondary)}
+.dsc-usagevalue{display:flex;align-items:baseline;gap:8px;flex:none;font-variant-numeric:tabular-nums;font-size:11.5px;color:var(--dsw-alias-label-secondary)}
+.dsc-usagetokens{color:var(--dsw-alias-label-primary)}
+.dsc-usagecost{min-width:50px;text-align:right;color:var(--dsw-alias-label-tertiary);font-size:10.5px}
+.dsc-usageprice{padding:2px 2px 0;font-size:10px;color:var(--dsw-alias-label-tertiary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* Row 1 is the header, row 2 the body: the body always fills exactly what the
    card's height leaves, pinned or automatic. */
 /* Row-resize handle between cards: invisible until pointed at. */
@@ -5127,7 +5509,15 @@ html.dsc-on [class*="panelList"],html.dsc-on [data-sidebar-scrollport] > nav{dis
 			matchesWorkspace: matchesWorkspace,
 			matchesSession: matchesSession,
 			visibleBlankSessionId: visibleBlankSessionId,
-			readSidebarRail: readSidebarRail
+			readSidebarRail: readSidebarRail,
+			usageEmpty: usageEmpty,
+			usageAdd: usageAdd,
+			usageEventAdd: usageEventAdd,
+			usageTokens: usageTokens,
+			usageCost: usageCost,
+			formatUsageTokens: formatUsageTokens,
+			getState: getState,
+			setState: setState
 		}
 
 		exports.inject = inject

@@ -136,5 +136,18 @@
   "options.favoriteOnly": "只顯示收藏",
   "workspace.noFavorites": "尚未有收藏的工作區",
   "options.favoriteOnlyOff": "顯示全部工作區",
-  "files.revealFailed": "無法在檔案管理器中顯示"
+  "files.revealFailed": "無法在檔案管理器中顯示",
+  "card.usage": "消耗",
+  "card.drag": "拖曳調整卡片順序",
+  "usage.days": "{n}天",
+  "usage.all": "全部專案",
+  "usage.project": "本專案",
+  "usage.session": "本會話",
+  "usage.last": "本會話最近一次溝通",
+  "usage.scopeHint": "統計所選時間內活躍的會話",
+  "usage.priceNote": "費用依 DeepSeek Flash 官方價估算",
+  "options.cards": "卡片",
+  "options.cardPlugins": "外掛卡",
+  "options.cardFiles": "專案檔案卡",
+  "options.cardUsage": "消耗卡"
 }

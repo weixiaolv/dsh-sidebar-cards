@@ -136,5 +136,18 @@
   "options.favoriteOnly": "Somente favoritos",
   "workspace.noFavorites": "Ainda não há espaços de trabalho favoritos",
   "options.favoriteOnlyOff": "Mostrar todos os espaços de trabalho",
-  "files.revealFailed": "Não foi possível mostrar o caminho"
+  "files.revealFailed": "Não foi possível mostrar o caminho",
+  "card.usage": "Consumo",
+  "card.drag": "Arraste para reordenar",
+  "usage.days": "{n} d",
+  "usage.all": "Todos os projetos",
+  "usage.project": "Este projeto",
+  "usage.session": "Esta sessão",
+  "usage.last": "Último intercâmbio",
+  "usage.scopeHint": "Sessões ativas no período escolhido",
+  "usage.priceNote": "Custo estimado pela tabela do DeepSeek Flash",
+  "options.cards": "Cartões",
+  "options.cardPlugins": "Cartão de plugins",
+  "options.cardFiles": "Cartão de ficheiros do projeto",
+  "options.cardUsage": "Cartão de consumo"
 }
