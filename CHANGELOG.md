@@ -13,6 +13,20 @@ All notable changes to this plugin. The format follows
   existing time-window, subagent, fork-inheritance and scope rules. Two new labels
   (`usage.tipSessions`, `usage.tipProjects`) are translated in all nine locales.
 
+## [0.9.10] — 2026-12-30
+
+### Changed
+
+- Removed the truncated price footnote from the Usage card (`usage.priceNote`). The USD
+  exchange-rate footnote remains only when the card is showing dollars.
+- Added an **All history** chip after the 1/3/7/30-day chips. It first opens a confirmation
+  dialog warning that scanning every session log from the beginning can take a long time;
+  confirming requests `days: 0` and shows totals from the earliest recorded usage to now.
+  Choosing a day chip leaves all-history mode; the choice is not persisted across reloads.
+- `usage-cache.json` is now version 4 and keeps all hourly buckets (the old 40-day prune is
+  gone), so the all-history totals can be aggregated from the same cache. The first usage
+  request after upgrading rebuilds the cache once.
+
 ## [0.9.9] — 2026-12-30
 
 ### Added

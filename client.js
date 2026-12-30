@@ -168,6 +168,10 @@ function build(require) {
 			"card.usage": "Usage",
 			"card.drag": "Drag to reorder",
 			"usage.days": "{n}d",
+			"usage.allHistory": "All history",
+			"usage.allHistoryTitle": "All-time usage",
+			"usage.allHistoryMessage": "All-time usage scans every session log from the beginning, which can take a long time. Continue?",
+			"usage.allHistoryContinue": "Continue",
 			"usage.all": "All projects",
 			"usage.project": "This project",
 			"usage.session": "This session",
@@ -185,7 +189,6 @@ function build(require) {
 			"usage.calculating": "Calculating…",
 			"usage.progress": "Calculating… {done}/{total}",
 			"usage.scopeHint": "Usage of top-level sessions and their subagents in the selected date range (inherited fork history excluded)",
-			"usage.priceNote": "Cost estimate at DeepSeek Flash list price (peak full price / off-peak half price)",
 			"usage.fxNote": "USD converted at 1 USD = ¥{rate}",
 			"usage.fxFallbackNote": "USD at default rate 1 USD = ¥{rate} (live rate unavailable)",
 			"options.cards": "Cards",
@@ -4451,6 +4454,8 @@ function build(require) {
 			const sSnap = useStoreSnapshot(props.sessionsStore) || {}
 			const [usage, setUsage] = React.useState(null)
 			const [reload, setReload] = React.useState(0)
+			const [allTime, setAllTime] = React.useState(false)
+			const [confirmAll, setConfirmAll] = React.useState(false)
 
 			const activeSessionId = React.useMemo(() => {
 				const byId = sSnap.byId || {}
@@ -4472,7 +4477,8 @@ function build(require) {
 				}
 			}
 
-			const days = stateNow.usageDays || 1
+			const rangeDays = stateNow.usageDays || 1
+			const days = allTime ? 0 : rangeDays
 			const projectPath = activeWorkspace && typeof activeWorkspace.path === 'string' ? activeWorkspace.path : ''
 
 			// Ask the Host for the aggregate. Its first answer may be a progress
@@ -4542,9 +4548,12 @@ function build(require) {
 				)
 
 			return h(
-				'div',
-				{
-					'data-card': 'usage',
+				React.Fragment,
+				null,
+				h(
+					'div',
+					{
+						'data-card': 'usage',
 					className: 'dsc-card dsc-usagecard' + (open ? '' : ' dsc-usagecard-collapsed'),
 					style: open ? props.style : undefined
 				},
@@ -4575,14 +4584,31 @@ function build(require) {
 										{
 											key: String(option),
 											type: 'button',
-											className: 'dsc-usagechip' + (days === option ? ' dsc-usagechip-on' : ''),
+											className: 'dsc-usagechip' + (!allTime && rangeDays === option ? ' dsc-usagechip-on' : ''),
 											onClick: () => {
-												if (days === option) setReload((value) => value + 1)
+												if (allTime) {
+													setAllTime(false)
+													if (rangeDays !== option) setState({ usageDays: option })
+													return
+												}
+												if (rangeDays === option) setReload((value) => value + 1)
 												else setState({ usageDays: option })
 											}
 										},
 										tf('usage.days', { n: option })
 									)
+								),
+								h(
+									'button',
+									{
+										type: 'button',
+										className: 'dsc-usagechip' + (allTime ? ' dsc-usagechip-on' : ''),
+										onClick: () => {
+											if (allTime) setReload((value) => value + 1)
+											else setConfirmAll(true)
+										}
+									},
+									t('usage.allHistory')
 								)
 							),
 							ready
@@ -4594,18 +4620,29 @@ function build(require) {
 									]
 								: h('div', { className: 'dsc-usagebusy' }, busyText),
 							ready && displayCurrency === 'usd'
-								? [
-										h('div', { className: 'dsc-usageprice' }, t('usage.priceNote')),
-										h(
-											'div',
-											{ className: 'dsc-usageprice' },
-											fxLive
-												? tf('usage.fxNote', { rate: fxRate.toFixed(2) })
-												: tf('usage.fxFallbackNote', { rate: fxRate.toFixed(2) })
-										)
-									]
-								: h('div', { className: 'dsc-usageprice' }, t('usage.priceNote'))
+								? h(
+										'div',
+										{ className: 'dsc-usageprice' },
+										fxLive
+											? tf('usage.fxNote', { rate: fxRate.toFixed(2) })
+											: tf('usage.fxFallbackNote', { rate: fxRate.toFixed(2) })
+									)
+								: null
 						)
+					: null
+				),
+				confirmAll
+					? h(Dialog, {
+							title: t('usage.allHistoryTitle'),
+							message: t('usage.allHistoryMessage'),
+							confirmOnly: true,
+							confirmLabel: t('usage.allHistoryContinue'),
+							onCancel: () => setConfirmAll(false),
+							onSubmit: () => {
+								setConfirmAll(false)
+								setAllTime(true)
+							}
+						})
 					: null
 			)
 		}

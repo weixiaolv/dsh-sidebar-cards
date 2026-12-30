@@ -26,6 +26,8 @@ plugin management, and project file management — all in one column.
   History inherited by forks is excluded. Currency follows the card language: Chinese shows
   ¥; other languages show $ converted from the CNY estimate at the live USD/CNY rate
   (open.er-api.com, cached 12 h; falls back to 7.2 when unavailable).
+  The **All history** chip next to the day chips asks for confirmation first, because
+  scanning every session log from the beginning can take a long time.
 - **Optional cards & order** — the Plugins and Project files cards can be turned off from
   the same *Cards* section (both default on). Drag the grip at the left of any card header
   to reorder the cards; the order is remembered.
@@ -63,7 +65,8 @@ scrolling area, which this layout follows.
   the contributing top-level session count, plus the project count for all projects. Token
   and cost totals include subagent sessions; inherited fork history is excluded. Currency
   follows the card language (Chinese → ¥; other languages → $ at the live USD/CNY rate,
-  cached for 12 h).
+  cached for 12 h). An **All history** chip shows everything from the earliest record;
+  it asks for confirmation before the full scan.
 - **One switch** at the bottom right flips between these cards and the shipped sidebar at
   any time. Everything is reversible: the brand row, the new-session button and the settings
   entry stay native, and switching back leaves no trace.

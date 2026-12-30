@@ -261,8 +261,7 @@ async function writeState(raw) {
 // projection only holds a session-lifetime total, so the Host reads the durable
 // session logs itself, keeps an incremental cache, and serves the aggregate.
 const USAGE_CACHE_FILE = path.join(STATE_DIR, 'usage-cache.json')
-const USAGE_CACHE_VERSION = 3
-const USAGE_KEEP_DAYS = 40
+const USAGE_CACHE_VERSION = 4
 const USAGE_MAX_DAYS = 365
 // The card prices in CNY (DeepSeek's official list). Other UI languages show
 // USD, converted from that CNY amount using a live USD/CNY rate fetched here
@@ -537,8 +536,6 @@ async function scanOneUsageFile(cache, file) {
       usageEventIntoBucket(turn, usage, event.time)
     }
   }
-  const keepFrom = usageTimeKey(Date.now() - USAGE_KEEP_DAYS * 86400000)
-  for (const key of Object.keys(days)) if (key < keepFrom) delete days[key]
   record.lastSeq = maxSeq
   record.size = file.size
   record.mtimeMs = file.mtimeMs
@@ -693,7 +690,7 @@ async function usageFx() {
 
 function usageAggregate(cache, options) {
   const days = options.days
-  const startKey = usageWindowStartKey(days)
+  const startKey = days === 0 ? '' : usageWindowStartKey(days)
   const all = usageZeroBucket()
   const project = usageZeroBucket()
   const session = usageZeroBucket()
@@ -746,7 +743,9 @@ function usageAggregate(cache, options) {
 async function usageStatsFor(body) {
   await ensureUsageCache()
   const fxPromise = usageFx().catch(() => null)
-  const days = Math.min(USAGE_MAX_DAYS, Math.max(1, Math.round(Number(body && body.days) || 1)))
+  const requestedDays = Number(body && body.days)
+  const allTime = requestedDays === 0
+  const days = allTime ? 0 : Math.min(USAGE_MAX_DAYS, Math.max(1, Math.round(requestedDays) || 1))
   if (usageScan !== null && usageScan.running) {
     return { ready: false, progress: { done: usageScan.done, total: usageScan.total } }
   }
