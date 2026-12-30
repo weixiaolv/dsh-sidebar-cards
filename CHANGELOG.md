@@ -13,6 +13,14 @@ All notable changes to this plugin. The format follows
   existing time-window, subagent, fork-inheritance and scope rules. Two new labels
   (`usage.tipSessions`, `usage.tipProjects`) are translated in all nine locales.
 
+## [0.9.7] — 2026-12-30
+
+### Changed
+
+- Usage costs are always shown with two decimals (to the cent), e.g. 全部项目
+  `¥154.32` instead of `¥154`. Values of 100 yuan or more no longer drop their cents,
+  and tiny rows are rounded to the cent too (`¥0.26`, zero `¥0.00`).
+
 ## [0.9.6] — 2026-12-30
 
 ### Fixed

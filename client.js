@@ -4316,10 +4316,7 @@ function build(require) {
 
 		function formatUsageCost(value) {
 			const n = Number(value) || 0
-			if (n >= 100) return '¥' + n.toFixed(0)
-			if (n >= 1) return '¥' + n.toFixed(2)
-			if (n === 0) return '¥0'
-			return '¥' + n.toFixed(4)
+			return '¥' + n.toFixed(2)
 		}
 
 		const USAGE_DAYS = [1, 3, 7, 30]
@@ -5625,6 +5622,7 @@ html.dsc-on [class*="panelList"],html.dsc-on [data-sidebar-scrollport] > nav{dis
 			usageBucketCost: usageBucketCost,
 			usageBucketTooltip: usageBucketTooltip,
 			formatUsageTokens: formatUsageTokens,
+			formatUsageCost: formatUsageCost,
 			getState: getState,
 			setState: setState
 		}
