@@ -168,6 +168,5 @@
   "usage.tipTokens": "Token",
   "usage.tipCost": "費用",
   "usage.tipSessions": "會話數",
-  "usage.tipProjects": "專案數",
-  "card.detachZone": "拖到這裡拆成獨立卡片"
+  "usage.tipProjects": "專案數"
 }

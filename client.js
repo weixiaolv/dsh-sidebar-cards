@@ -167,7 +167,6 @@ function build(require) {
 			"card.files": "Files",
 			"card.usage": "Usage",
 			"card.drag": "Drag to group or move",
-			"card.detachZone": "Drop here to split into its own card",
 			"usage.days": "{n}d",
 			"usage.allHistory": "All history",
 			"usage.allHistoryTitle": "All-time usage",
@@ -540,7 +539,10 @@ function build(require) {
 					}
 					if (cards.length === 0) continue
 					const active = typeof entry.active === 'string' && cards.indexOf(entry.active) !== -1 ? entry.active : cards[0]
-					groups.push({ cards, active })
+					const group = { cards, active }
+					const height = Number(entry.height)
+					if (cards.length > 1 && Number.isFinite(height) && height > 0) group.height = Math.round(height)
+					groups.push(group)
 				}
 			}
 			for (const key of order) {
@@ -551,16 +553,13 @@ function build(require) {
 			return groups
 		}
 
-		/** Whether a card is shown in the current view options. */
-		function cardVisibleIn(snapshot, key) {
-			if (key === 'workspaces') return true
-			const show = snapshot && snapshot.cardsShow ? snapshot.cardsShow : {}
-			return show[key] !== false
-		}
-
 
 		function cloneCardGroups(groups) {
-			return groups.map((group) => ({ cards: group.cards.slice(), active: group.active }))
+			return groups.map((group) => {
+				const copy = { cards: group.cards.slice(), active: group.active }
+				if (typeof group.height === 'number' && group.height > 0) copy.height = group.height
+				return copy
+			})
 		}
 
 		/** Move `from` into the group holding `onto`. A tab dropped on another tab
@@ -586,6 +585,7 @@ function build(require) {
 			const wasActive = source.active === from
 			source.cards = source.cards.filter((key) => key !== from)
 			if (wasActive) source.active = source.cards.length > 0 ? source.cards[0] : ''
+			if (source.cards.length <= 1) delete source.height
 			if (source.cards.length === 0) next.splice(fromIndex, 1)
 			const targetGroup = next.find((group) => group.cards.indexOf(onto) !== -1)
 			if (targetGroup === undefined) return null
@@ -599,21 +599,24 @@ function build(require) {
 			return next
 		}
 
-		/** Split `from` into its own group next to the source group (before it when
-		 *  it is the first visible tab, otherwise after). Only for a multi-tab group. */
-		function detachCardGroups(groups, from, snapshot) {
+		/** Turn `from` into its own group immediately after the group holding `onto`.
+		 *  A body drop on the active card (`onto === from`) splits it out as well; a
+		 *  standalone card dropped on its own body is already there and does nothing. */
+		function splitCardAfterGroups(groups, from, onto) {
 			const next = cloneCardGroups(groups)
 			const fromIndex = next.findIndex((group) => group.cards.indexOf(from) !== -1)
-			if (fromIndex === -1) return null
-			const group = next[fromIndex]
-			const visibleCards = group.cards.filter((key) => cardVisibleIn(snapshot, key))
-			if (visibleCards.length <= 1 || visibleCards.indexOf(from) === -1) return null
-			const visiblePosition = visibleCards.indexOf(from)
-			group.cards = group.cards.filter((key) => key !== from)
-			if (group.active === from) {
-				group.active = group.cards.filter((key) => cardVisibleIn(snapshot, key))[0] || group.cards[0] || ''
-			}
-			next.splice(visiblePosition === 0 ? fromIndex : fromIndex + 1, 0, { cards: [from], active: from })
+			const targetBefore = next.findIndex((group) => group.cards.indexOf(onto) !== -1)
+			if (fromIndex === -1 || targetBefore === -1) return null
+			const source = next[fromIndex]
+			const targetGroup = next[targetBefore]
+			if (source.cards.length === 1 && fromIndex === targetBefore) return null
+			source.cards = source.cards.filter((key) => key !== from)
+			if (source.active === from) source.active = source.cards.length > 0 ? source.cards[0] : ''
+			if (source.cards.length <= 1) delete source.height
+			if (source.cards.length === 0) next.splice(fromIndex, 1)
+			const targetIndex = next.indexOf(targetGroup)
+			if (targetIndex === -1) return null
+			next.splice(targetIndex + 1, 0, { cards: [from], active: from })
 			return next
 		}
 
@@ -1412,7 +1415,7 @@ function build(require) {
 			if (group !== null) {
 				return h(
 					'div',
-					{ className: 'dsc-cardhead dsc-cardhead-tabs' },
+					{ className: 'dsc-cardhead dsc-cardhead-tabs' + (props.dropHeader ? ' dsc-drophead' : ''), 'data-card-head': true },
 					h(
 						'button',
 						{
@@ -1452,7 +1455,7 @@ function build(require) {
 			}
 			return h(
 				'div',
-				{ className: 'dsc-cardhead' },
+				{ className: 'dsc-cardhead' + (props.dropHeader ? ' dsc-drophead' : ''), 'data-card-head': true },
 				props.drag === undefined
 					? null
 					: h(
@@ -1766,7 +1769,8 @@ function build(require) {
 						count: totalVisible,
 						onToggle: () => setPlugin({ pluginCollapsed: open }),
 						drag: props.drag,
-						group: props.group
+						group: props.group,
+						dropHeader: props.dropHeader
 					},
 					h(IconButton, {
 						name: 'sliders',
@@ -3296,7 +3300,8 @@ function build(require) {
 						count: rootReady ? dirs[workspacePath].entries.length : undefined,
 						onToggle: () => setState({ filesCollapsed: open }),
 						drag: props.drag,
-						group: props.group
+						group: props.group,
+						dropHeader: props.dropHeader
 					},
 					h(IconButton, {
 						name: 'more',
@@ -4048,7 +4053,8 @@ function build(require) {
 						count: workspaces.length,
 						onToggle: () => setState({ workspaceCollapsed: open }),
 						drag: props.drag,
-						group: props.group
+						group: props.group,
+						dropHeader: props.dropHeader
 					},
 					h(
 						'button',
@@ -4719,7 +4725,8 @@ function build(require) {
 						open,
 						onToggle: () => setState({ usageCollapsed: open }),
 						drag: props.drag,
-						group: props.group
+						group: props.group,
+						dropHeader: props.dropHeader
 					},
 					h(IconButton, {
 						name: 'reload',
@@ -4810,6 +4817,7 @@ function build(require) {
 
 		function Root(props) {
 			const stateNow = useStateTick()
+			const [dragHeaderKey, setDragHeaderKey] = React.useState(null)
 			// Optional cards and their order: Workspaces is always there; Plugins and
 			// Files default on, Usage defaults off.
 			const cardsShow = stateNow.cardsShow || {}
@@ -4819,13 +4827,17 @@ function build(require) {
 				Array.isArray(stateNow.cardGroups) && stateNow.cardGroups.length > 0
 					? stateNow.cardGroups
 					: CARD_KEYS.map((key) => ({ cards: [key], active: key }))
-			).map((group) => ({ cards: group.cards.slice(), active: group.active }))
+			).map((group) => {
+				const copy = { cards: group.cards.slice(), active: group.active }
+				if (typeof group.height === 'number' && group.height > 0) copy.height = group.height
+				return copy
+			})
 			const visibleGroups = []
 			groups.forEach((group, index) => {
 				const cards = group.cards.filter((key) => key === 'workspaces' || cardsShow[key] !== false)
 				if (cards.length === 0) return
 				const active = cards.indexOf(group.active) !== -1 ? group.active : cards[0]
-				visibleGroups.push({ index, cards, active })
+				visibleGroups.push({ index, cards, active, merged: group.cards.length > 1, height: group.height })
 			})
 			// A group that owns Workspaces is the flexible block, whichever tab is active.
 			const visibleOrder = visibleGroups.map((group) => (group.cards.indexOf('workspaces') !== -1 ? 'workspaces' : group.active))
@@ -4858,7 +4870,9 @@ function build(require) {
 				const next = Object.assign({}, contentMins)
 				let changed = false
 				for (const key of ['plugins', 'files', 'usage']) {
-					const body = root.querySelector('[data-card="' + key + '"] [data-card-body]')
+					const card = root.querySelector('[data-card="' + key + '"]')
+					if (card !== null && card.getBoundingClientRect().height === 0) continue
+					const body = card === null ? null : card.querySelector('[data-card-body]')
 					let content = 0
 					if (body !== null) {
 						for (const child of Array.from(body.children)) content += child.getBoundingClientRect().height
@@ -4928,6 +4942,25 @@ function build(require) {
 			const pins = stateNow.panelPins || {}
 			const pinOf = (key) => (typeof pins[key] === 'number' && pins[key] > 0 ? Math.round(pins[key]) : undefined)
 
+			/** Current groups from the store (handlers can outlive the render that made them). */
+			const currentGroups = () => {
+				const snapshot = getState()
+				if (Array.isArray(snapshot.cardGroups) && snapshot.cardGroups.length > 0) {
+					return snapshot.cardGroups.map((group) => {
+						const copy = { cards: group.cards.slice(), active: group.active }
+						if (typeof group.height === 'number' && group.height > 0) copy.height = group.height
+						return copy
+					})
+				}
+				return CARD_KEYS.map((key) => ({ cards: [key], active: key }))
+			}
+
+			const commitGroups = (next) => {
+				const nextOrder = []
+				for (const group of next) for (const key of group.cards) nextOrder.push(key)
+				setState({ cardGroups: next, cardOrder: nextOrder })
+			}
+
 			const setPin = (key, value) => {
 				const next = Object.assign({}, getState().panelPins)
 				next[key] = value === undefined ? null : Math.round(value)
@@ -4967,27 +5000,55 @@ function build(require) {
 				const belowGroup = visibleGroups[index + 1]
 				if (collapsed[aboveGroup.active] && collapsed[belowGroup.active]) return
 				if (dragStartRef.current === null || dragStartRef.current.index !== index) {
-					const target = below === 'workspaces' ? above : below
+					const targetGroup = below === 'workspaces' ? aboveGroup : belowGroup
 					const sign = below === 'workspaces' ? 1 : -1
+					const targetKey = targetGroup.active
 					const column = measureColumn() || 800
 					const wsMin = visibleOrder.indexOf('workspaces') !== -1 ? CARD_MIN.workspaces : 0
 					let others = 0
 					for (const key of visibleOrder) {
-						if (key !== 'workspaces' && key !== target) others += measureCard(key)
+						if (key !== 'workspaces' && key !== targetKey) others += measureCard(key)
 					}
-					const max = Math.max(floorOf(target), column - others - wsMin - 20)
-					dragStartRef.current = { index, target, sign, startHeight: measureCard(target), max }
+					const floor = floorOf(targetKey)
+					const max = Math.max(floor, column - others - wsMin - 20)
+					dragStartRef.current = {
+						index,
+						targetKey,
+						groupIndex: targetGroup.index,
+						merged: targetGroup.merged === true,
+						sign,
+						startHeight: measureCard(targetKey),
+						max,
+						floor
+					}
 				}
 				const start = dragStartRef.current
-				const height = Math.max(floorOf(start.target), Math.min(start.max, start.startHeight + start.sign * delta))
+				const height = Math.max(start.floor, Math.min(start.max, start.startHeight + start.sign * delta))
 				if (Math.abs(height - start.startHeight) < 0.5) return
-				const next = Object.assign({}, getState().panelPins)
-				next[start.target] = Math.round(height)
-				setState({ panelPins: next })
+				if (start.merged) {
+					const next = currentGroups()
+					const group = next[start.groupIndex]
+					if (group === undefined || group.cards.indexOf('workspaces') !== -1) return
+					group.height = Math.round(height)
+					commitGroups(next)
+				} else {
+					const next = Object.assign({}, getState().panelPins)
+					next[start.targetKey] = Math.round(height)
+					setState({ panelPins: next })
+				}
 			}
-
 			/** Double click on a divider: every card goes back to automatic. */
-			const resetSizes = () => setState({ panelPins: { workspaces: null, plugins: null, files: null, usage: null } })
+			const resetSizes = () => {
+				const next = currentGroups()
+				for (const group of next) delete group.height
+				const nextOrder = []
+				for (const group of next) for (const key of group.cards) nextOrder.push(key)
+				setState({
+					panelPins: { workspaces: null, plugins: null, files: null, usage: null },
+					cardGroups: next,
+					cardOrder: nextOrder
+				})
+			}
 
 			const cardStyle = (key) => {
 				const pin = pinOf(key)
@@ -5061,22 +5122,6 @@ function build(require) {
 			}
 
 			const dragCardRef = React.useRef(null)
-			const [draggingCard, setDraggingCard] = React.useState(null)
-
-			/** Current groups from the store (handlers can outlive the render that made them). */
-			const currentGroups = () => {
-				const snapshot = getState()
-				if (Array.isArray(snapshot.cardGroups) && snapshot.cardGroups.length > 0) {
-					return snapshot.cardGroups.map((group) => ({ cards: group.cards.slice(), active: group.active }))
-				}
-				return CARD_KEYS.map((key) => ({ cards: [key], active: key }))
-			}
-
-			const commitGroups = (next) => {
-				const nextOrder = []
-				for (const group of next) for (const key of group.cards) nextOrder.push(key)
-				setState({ cardGroups: next, cardOrder: nextOrder })
-			}
 
 			/** Activate a tab inside one group (index is the group's position in cardGroups). */
 			const activateTab = (groupIndex, key) => {
@@ -5091,7 +5136,7 @@ function build(require) {
 			const cardDrag = (key) => ({
 				onDragStart: (event) => {
 					dragCardRef.current = key
-					setDraggingCard(key)
+					setDragHeaderKey(null)
 					try {
 						event.dataTransfer.effectAllowed = 'move'
 						event.dataTransfer.setData('text/plain', 'card:' + key)
@@ -5101,41 +5146,67 @@ function build(require) {
 				},
 				onDragEnd: () => {
 					dragCardRef.current = null
-					setDraggingCard(null)
+					setDragHeaderKey(null)
 				}
 			})
 
-			/** Pull one card out into its own group, just before or after the old group. */
-			const detachCard = (from) => {
-				const next = detachCardGroups(currentGroups(), from, getState())
-				if (next !== null) commitGroups(next)
-			}
-			/** Dropping a card on another card (or its tab) joins that card's group. */
+			/** Dropping on a header joins that group; dropping on a card body splits the
+			 *  dragged card out into its own block after the target group. */
 			const dropOnCard = (event) => {
 				const from = dragCardRef.current
 				dragCardRef.current = null
-				setDraggingCard(null)
+				setDragHeaderKey(null)
 				if (from === null) return
 				event.preventDefault()
 				const target = event.target && typeof event.target.closest === 'function' ? event.target : null
 				const tabElement = target === null ? null : target.closest('[data-tab]')
 				const cardElement = target === null ? null : target.closest('[data-card]')
+				const headerElement = target === null ? null : target.closest('[data-card-head]')
 				let onto = null
-				let onTab = false
-				if (tabElement !== null) {
-					onto = tabElement.getAttribute('data-tab')
-					onTab = true
-				} else if (cardElement !== null) {
-					onto = cardElement.getAttribute('data-card')
-				}
+				if (tabElement !== null) onto = tabElement.getAttribute('data-tab')
+				else if (cardElement !== null) onto = cardElement.getAttribute('data-card')
 				if (onto === 'workspace') onto = 'workspaces'
-				if (onto === null || onto === from) return
-				let after = false
-				if (onTab && tabElement !== null) {
-					const rect = tabElement.getBoundingClientRect()
-					after = event.clientX > rect.left + rect.width / 2
+				if (onto === null) return
+				const groupsBefore = currentGroups()
+				const targetBefore = groupsBefore.find((group) => group.cards.indexOf(onto) !== -1)
+				let targetHeight = null
+				if (targetBefore !== undefined && targetBefore.cards.indexOf('workspaces') === -1) {
+					const stored = Number(targetBefore.height)
+					if (Number.isFinite(stored) && stored > 0) targetHeight = stored
+					else {
+						const fallback = Math.max(pinOf(targetBefore.active) ?? 0, floorOf(targetBefore.active))
+						const measured = cardElement === null ? 0 : Math.round(cardElement.getBoundingClientRect().height)
+						targetHeight = Math.max(fallback, measured)
+					}
 				}
-				const next = mergeCardGroups(currentGroups(), from, onto, onTab, after)
+				const finishMerge = (onTab, after) => {
+					const next = mergeCardGroups(groupsBefore, from, onto, onTab, after)
+					if (next === null) return
+					const targetGroup = next.find((group) => group.cards.indexOf(onto) !== -1)
+					if (
+						targetGroup !== undefined &&
+						targetGroup.cards.length > 1 &&
+						targetGroup.cards.indexOf('workspaces') === -1 &&
+						targetHeight !== null &&
+						targetHeight > 0
+					) {
+						targetGroup.height = Math.round(targetHeight)
+					}
+					commitGroups(next)
+				}
+				if (tabElement !== null) {
+					if (onto === from) return
+					const rect = tabElement.getBoundingClientRect()
+					const after = event.clientX > rect.left + rect.width / 2
+					finishMerge(true, after)
+					return
+				}
+				if (headerElement !== null) {
+					if (onto === from) return
+					finishMerge(false, false)
+					return
+				}
+				const next = splitCardAfterGroups(groupsBefore, from, onto)
 				if (next !== null) commitGroups(next)
 			}
 			const body = []
@@ -5164,50 +5235,66 @@ function build(require) {
 						flex: '1 1 0%',
 						minHeight: String(workspacePin === undefined ? CARD_MIN.workspaces : Math.max(CARD_MIN.workspaces, workspacePin)) + 'px'
 					}
+				} else if (visible.merged) {
+					let groupHeight = Number(visible.height) > 0 ? Number(visible.height) : 0
+					if (!(groupHeight > 0)) {
+						for (const member of visible.cards) {
+							groupHeight = Math.max(groupHeight, floorOf(member), pinOf(member) ?? 0)
+						}
+						if (!(groupHeight > 0)) groupHeight = floorOf(key)
+					}
+					style = { flex: '0 0 auto', height: String(Math.round(groupHeight)) + 'px' }
 				} else {
 					style = cardStyle(key)
 				}
-				const drag = cardDrag(key)
-				if (key === 'workspaces') {
-					body.push(
-						h(CardBoundary, { key }, h(WorkspaceCard, {
+				for (const cardKey of visible.cards) {
+					const shown = cardKey === key
+					const drag = cardDrag(cardKey)
+					let cardNode
+					if (cardKey === 'workspaces') {
+						cardNode = h(WorkspaceCard, {
 							workspacesStore: props.workspacesStore,
 							sessionsStore: props.sessionsStore,
 							statuses,
 							actions: props.actions,
 							style,
 							drag,
-							group: groupInfo
-						}))
-					)
-				} else if (key === 'plugins') {
-					body.push(
-						h(CardBoundary, { key }, h(PluginCard, {
+							group: groupInfo,
+							dropHeader: shown && dragHeaderKey === cardKey
+						})
+					} else if (cardKey === 'plugins') {
+						cardNode = h(PluginCard, {
 							pluginEntriesStore: props.pluginEntriesStore,
 							activePanelId,
 							style,
 							drag,
-							group: groupInfo
-						}))
-					)
-				} else if (key === 'files') {
-					body.push(
-						h(CardBoundary, { key }, h(FilesCard, {
+							group: groupInfo,
+							dropHeader: shown && dragHeaderKey === cardKey
+						})
+					} else if (cardKey === 'files') {
+						cardNode = h(FilesCard, {
 							workspacesStore: props.workspacesStore,
 							sessionsStore: props.sessionsStore,
 							style,
 							drag,
-							group: groupInfo
-						}))
+							group: groupInfo,
+							dropHeader: shown && dragHeaderKey === cardKey
+						})
+					} else if (cardKey === 'usage') {
+						cardNode = h(UsageCard, {
+							workspacesStore: props.workspacesStore,
+							sessionsStore: props.sessionsStore,
+							style,
+							drag,
+							group: groupInfo,
+							dropHeader: shown && dragHeaderKey === cardKey
+						})
+					}
+					// Inactive tabs stay mounted (so their state, including the Usage card's
+					// fetched aggregate, survives) while their wrapper takes no layout box.
+					body.push(
+						h('div', { key: cardKey, style: { display: shown ? 'contents' : 'none' } }, h(CardBoundary, null, cardNode))
 					)
-				} else if (key === 'usage') {
-					body.push(h(CardBoundary, { key }, h(UsageCard, {
-						workspacesStore: props.workspacesStore,
-						sessionsStore: props.sessionsStore,
-						style,
-						drag,
-						group: groupInfo
-					})))
 				}
 				if (index < visibleGroups.length - 1) {
 					body.push(
@@ -5226,33 +5313,6 @@ function build(require) {
 					)
 				}
 			}
-			const draggingVisible =
-				draggingCard === null ? null : visibleGroups.find((group) => group.cards.indexOf(draggingCard) !== -1)
-			if (draggingVisible !== null && draggingVisible.cards.length > 1) {
-				body.push(
-					h(
-						'div',
-						{
-							key: 'detach-zone',
-							className: 'dsc-detachzone',
-							onDragOver: (event) => {
-								if (dragCardRef.current === null) return
-								event.preventDefault()
-								if (event.dataTransfer) event.dataTransfer.dropEffect = 'move'
-							},
-							onDrop: (event) => {
-								event.preventDefault()
-								event.stopPropagation()
-								const from = dragCardRef.current
-								dragCardRef.current = null
-								setDraggingCard(null)
-								if (from !== null) detachCard(from)
-							}
-						},
-						t('card.detachZone')
-					)
-				)
-			}
 
 			const cards = h(
 				'div',
@@ -5265,6 +5325,32 @@ function build(require) {
 						if (dragCardRef.current === null) return
 						event.preventDefault()
 						if (event.dataTransfer) event.dataTransfer.dropEffect = 'move'
+						const target = event.target && typeof event.target.closest === 'function' ? event.target : null
+						const head = target === null ? null : target.closest('[data-card-head]')
+						const card = target === null ? null : target.closest('[data-card]')
+						let hoverKey = null
+						if (head !== null && card !== null) hoverKey = card.getAttribute('data-card')
+						if (hoverKey === 'workspace') hoverKey = 'workspaces'
+						if (hoverKey !== null) {
+							const current = currentGroups()
+							const fromIndex = current.findIndex((group) => group.cards.indexOf(dragCardRef.current) !== -1)
+							const targetIndex = current.findIndex((group) => group.cards.indexOf(hoverKey) !== -1)
+							if (fromIndex === -1 || targetIndex === -1 || fromIndex === targetIndex) hoverKey = null
+						}
+						setDragHeaderKey((currentKey) => (currentKey === hoverKey ? currentKey : hoverKey))
+					},
+					onDragLeave: (event) => {
+						if (dragCardRef.current === null) return
+						const related = event.relatedTarget
+						if (
+							related &&
+							event.currentTarget &&
+							typeof event.currentTarget.contains === 'function' &&
+							event.currentTarget.contains(related)
+						) {
+							return
+						}
+						setDragHeaderKey(null)
 					},
 					onDrop: dropOnCard
 				},
@@ -5350,6 +5436,8 @@ function build(require) {
    component from the other two. */
 .dsc-cardtoggle:hover{color:var(--dsw-alias-label-secondary)}
 .dsc-cardhead:hover{background:color-mix(in srgb,var(--dsw-alias-label-primary) 5%,var(--dsw-specific-sidebar-fill,var(--dsw-alias-bg-base)))}
+.dsc-cardhead.dsc-drophead{background:color-mix(in srgb,var(--dsw-alias-brand-primary) 18%,var(--dsw-specific-sidebar-fill,var(--dsw-alias-bg-base)));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--dsw-alias-brand-primary) 55%,transparent)}
+
 .dsc-cardtitle{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left}
 .dsc-headcount{flex:none;min-width:16px;text-align:right;font-size:11px;color:var(--dsw-alias-label-tertiary);font-variant-numeric:tabular-nums;padding-right:2px;transition:opacity .1s ease}
 /* Same grammar as a content row: the count while idle, the actions on hover. */
@@ -5369,9 +5457,8 @@ function build(require) {
 .dsc-cardtab:hover{color:var(--dsw-alias-label-secondary);background:color-mix(in srgb,var(--dsw-alias-label-primary) 7%,transparent)}
 .dsc-cardtab-on{background:color-mix(in srgb,var(--dsw-alias-brand-primary) 12%,transparent);color:var(--dsw-alias-brand-primary)}
 .dsc-cardtab:active{cursor:grabbing}
-.dsc-detachzone{position:absolute;left:8px;right:8px;bottom:10px;z-index:60;display:flex;align-items:center;justify-content:center;height:34px;border:1px dashed color-mix(in srgb,var(--dsw-alias-brand-primary) 55%,transparent);border-radius:8px;background:color-mix(in srgb,var(--dsw-alias-bg-base) 94%,transparent);color:var(--dsw-alias-brand-primary);font-size:11px;font-weight:600;box-shadow:0 2px 10px color-mix(in srgb,var(--dsw-alias-label-primary) 12%,transparent);pointer-events:auto}
 
-.dsc-usagebody{flex:1 1 auto;min-height:0;overflow:hidden}
+.dsc-usagebody{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden}
 .dsc-usagerange{display:flex;gap:4px;align-items:center;height:26px;padding:0 2px}
 .dsc-usagechip{height:20px;padding:0 8px;border:0;border-radius:5px;background:transparent;color:var(--dsw-alias-label-tertiary);font:inherit;font-size:10.5px;cursor:pointer}
 .dsc-usagechip:hover{background:color-mix(in srgb,var(--dsw-alias-label-primary) 6%,transparent);color:var(--dsw-alias-label-secondary)}
@@ -5970,7 +6057,7 @@ html.dsc-on [class*="panelList"],html.dsc-on [data-sidebar-scrollport] > nav{dis
 			usageBucketCost: usageBucketCost,
 			normalizeCardGroups: normalizeCardGroups,
 			mergeCardGroups: mergeCardGroups,
-			detachCardGroups: detachCardGroups,
+			splitCardAfterGroups: splitCardAfterGroups,
 			usageBucketTooltip: usageBucketTooltip,
 			formatUsageTokens: formatUsageTokens,
 			formatUsageCost: formatUsageCost,

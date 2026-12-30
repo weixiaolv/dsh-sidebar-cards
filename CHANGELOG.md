@@ -4,14 +4,30 @@ All notable changes to this plugin. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [0.9.5] — 2026-12-28
+## [0.9.12] — 2026-12-31
 
 ### Added
 
-- Usage-row tooltips now show how many top-level sessions contributed usage in the
-  selected range. The 全部项目 row also shows the number of projects. Counts respect the
-  existing time-window, subagent, fork-inheritance and scope rules. Two new labels
-  (`usage.tipSessions`, `usage.tipProjects`) are translated in all nine locales.
+- The receiving card header is highlighted while dragging a card over it (only when
+  the target is another tab group), making the merge target obvious.
+
+### Changed
+
+- Header drops merge cards into a tab group; drops on a card **body** now split the
+  dragged card out into its own card right after the target group (or move a standalone
+  card there). The bottom dashed detach strip is gone.
+- Merged groups keep a stable height based on the receiving group at merge time, stored
+  as `cardGroups[].height`. Switching tabs no longer changes the group height; overflowing
+  content scrolls inside the card. The vertical splitter resizes a merged group's height,
+  and double-click resets both card pins and group heights.
+
+### Fixed
+
+- Tabs in a group stay mounted (hidden with `display:none` instead of being unmounted),
+  so switching tabs no longer remounts the Usage card or refetches its data. Card-local
+  state is preserved; hidden cards are skipped by the content-height measurement.
+- Usage still refreshes on first mount, when days/session/project changes, or on explicit
+  reload; Host cache hits are reused.
 
 ## [0.9.11] — 2026-12-31
 
@@ -97,6 +113,13 @@ All notable changes to this plugin. The format follows
   included.
 
 ## [0.9.5] — 2026-12-29
+
+### Added
+
+- Usage-row tooltips show how many top-level sessions contributed usage in the selected
+  range; the 全部项目 row also shows the number of projects. Counts respect the time
+  window, subagent, fork-inheritance and scope rules, and two labels (`usage.tipSessions`,
+  `usage.tipProjects`) are translated in all nine locales.
 
 ### Changed
 

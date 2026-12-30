@@ -168,6 +168,5 @@
   "usage.tipTokens": "Токены",
   "usage.tipCost": "Стоимость",
   "usage.tipSessions": "Сессии",
-  "usage.tipProjects": "Проекты",
-  "card.detachZone": "Отпустите здесь, чтобы отделить в отдельную карточку"
+  "usage.tipProjects": "Проекты"
 }

@@ -168,6 +168,5 @@
   "usage.tipTokens": "トークン",
   "usage.tipCost": "費用",
   "usage.tipSessions": "セッション数",
-  "usage.tipProjects": "プロジェクト数",
-  "card.detachZone": "ここにドロップして独立したカードに分ける"
+  "usage.tipProjects": "プロジェクト数"
 }

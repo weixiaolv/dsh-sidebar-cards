@@ -412,11 +412,25 @@ function behaviourChecks(exportsObj) {
   const reordered = test.mergeCardGroups(merged, 'files', 'usage', true, true)
   check('reorder tabs in a group', reordered.find((g) => g.cards.indexOf('usage') !== -1).cards.join('+'), 'usage+files')
   const allGroup = [{ cards: ['workspaces', 'plugins', 'files', 'usage'], active: 'workspaces' }]
-  const shown = { cardsShow: { plugins: true, files: true, usage: true } }
-  const detachedFirst = test.detachCardGroups(allGroup, 'workspaces', shown)
-  check('detach first tab before group', detachedFirst.map((g) => g.cards.join('+')).join('|'), 'workspaces|plugins+files+usage')
-  const detachedLater = test.detachCardGroups(allGroup, 'files', shown)
-  check('detach later tab after group', detachedLater.map((g) => g.cards.join('+')).join('|'), 'workspaces+plugins+usage|files')
+  const splitAfterActive = test.splitCardAfterGroups(allGroup, 'files', 'workspaces')
+  check('body drop splits after group', splitAfterActive.map((g) => g.cards.join('+')).join('|'), 'workspaces+plugins+usage|files')
+  const splitOwnBody = test.splitCardAfterGroups(allGroup, 'workspaces', 'workspaces')
+  check('split active card on its own body', splitOwnBody.map((g) => g.cards.join('+')).join('|'), 'plugins+files+usage|workspaces')
+  const twoGroups = [{ cards: ['workspaces', 'plugins', 'files'], active: 'plugins' }, { cards: ['usage'], active: 'usage' }]
+  const splitAfterOther = test.splitCardAfterGroups(twoGroups, 'plugins', 'usage')
+  check('body drop after another group', splitAfterOther.map((g) => g.cards.join('+')).join('|'), 'workspaces+files|usage|plugins')
+  const standaloneMoved = test.splitCardAfterGroups(singleGroups, 'workspaces', 'files')
+  check('body drop moves a standalone card', standaloneMoved.map((g) => g.cards.join('+')).join('|'), 'plugins|files|workspaces|usage')
+  check('standalone own-body drop is a no-op', test.splitCardAfterGroups([{ cards: ['workspaces'], active: 'workspaces' }], 'workspaces', 'workspaces'), null)
+  const sized = test.sanitize({ cardGroups: [{ cards: ['plugins', 'usage'], active: 'plugins', height: 210 }] })
+  check('merged group keeps its height', sized.cardGroups[0].height, 210)
+  const singleSized = test.sanitize({ cardGroups: [{ cards: ['usage'], active: 'usage', height: 300 }] })
+  check('single card group drops stored height', Object.prototype.hasOwnProperty.call(singleSized.cardGroups[0], 'height'), false)
+  const heightMerged = test.mergeCardGroups([{ cards: ['plugins'], active: 'plugins' }, { cards: ['files', 'usage'], active: 'usage', height: 260 }], 'plugins', 'usage', false, false)
+  check('merge keeps target group height', heightMerged.find((g) => g.cards.indexOf('usage') !== -1).height, 260)
+  const heightSplit = test.splitCardAfterGroups([{ cards: ['plugins', 'files'], active: 'files', height: 260 }], 'files', 'plugins')
+  check('split clears the old group height at one tab', Object.prototype.hasOwnProperty.call(heightSplit[0], 'height'), false)
+  check('split card has no carried height', Object.prototype.hasOwnProperty.call(heightSplit[1], 'height'), false)
   check('usageDays clamp', test.sanitize({ usageDays: 0 }).usageDays, 1)
 
   // usage aggregation: bucket names map from the projection, price is per million

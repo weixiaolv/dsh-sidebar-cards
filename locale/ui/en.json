@@ -168,6 +168,5 @@
   "usage.tipTokens": "Tokens",
   "usage.tipCost": "Cost",
   "usage.tipSessions": "Sessions",
-  "usage.tipProjects": "Projects",
-  "card.detachZone": "Drop here to split into its own card"
+  "usage.tipProjects": "Projects"
 }

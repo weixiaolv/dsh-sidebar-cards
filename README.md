@@ -30,11 +30,15 @@ plugin management, and project file management — all in one column.
   scanning every session log from the beginning can take a long time.
 - **Optional cards & card groups** — the Plugins and Project files cards can be turned off
   from the same *Cards* section (both default on). Drag a card's grip (or a tab) onto
-  another card to put them in one shared tab group; drop it on a tab to place it before or
-  after that tab. While dragging, a dashed split strip appears at the bottom — drop the
-  tab there to pull it out as its own card again. Any arrangement works, for example all
-  four cards in one group, or Workspaces alone with the other three in another group.
-  Groups and the active tab are remembered.
+  another card's **header** to put them in one shared tab group; drop it on a tab to place
+  it before or after that tab. Drop it on a card **body** (anywhere below the header)
+  instead to split the dragged card out into its own card right after the target group;
+  a standalone card moved that way is simply repositioned. Any arrangement works, for
+  example all four cards in one group, or Workspaces alone with the other three in
+  another group. While dragging, the header you are over is highlighted. When cards merge,
+  the group keeps the receiving group's height: switching tabs does not resize it, and
+  content that no longer fits scrolls inside the card. Groups, heights and the active tab
+  are remembered.
 
 ## Install
 
@@ -70,7 +74,9 @@ scrolling area, which this layout follows.
   and cost totals include subagent sessions; inherited fork history is excluded. Currency
   follows the card language (Chinese → ¥; other languages → $ at the live USD/CNY rate,
   cached for 12 h). An **All history** chip shows everything from the earliest record;
-  it asks for confirmation before the full scan.
+  it asks for confirmation before the full scan. Cards in a tab group stay mounted, so
+  switching tabs does not refetch the Usage data or reset a card's internal state; use
+  the reload button to refresh on demand.
 - **One switch** at the bottom right flips between these cards and the shipped sidebar at
   any time. Everything is reversible: the brand row, the new-session button and the settings
   entry stay native, and switching back leaves no trace.
