@@ -146,6 +146,8 @@
   "usage.last": "Last exchange",
   "usage.scopeHint": "Usage of top-level sessions and their subagents in the selected date range (inherited fork history excluded)",
   "usage.priceNote": "Cost estimate at DeepSeek Flash list price (peak full price / off-peak half price)",
+  "usage.fxNote": "USD converted at 1 USD = ¥{rate}",
+  "usage.fxFallbackNote": "USD at default rate 1 USD = ¥{rate} (live rate unavailable)",
   "options.cards": "Cards",
   "options.cardPlugins": "Plugins card",
   "options.cardFiles": "Project files card",

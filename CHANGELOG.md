@@ -13,6 +13,19 @@ All notable changes to this plugin. The format follows
   existing time-window, subagent, fork-inheritance and scope rules. Two new labels
   (`usage.tipSessions`, `usage.tipProjects`) are translated in all nine locales.
 
+## [0.9.9] — 2026-12-30
+
+### Added
+
+- Currency follows the Usage card language: Chinese (zh-Hans / zh-Hant) shows ¥; the
+  other languages show $ converted from the CNY estimate at a live USD/CNY rate.
+- The Host fetches `rates.CNY` from `open.er-api.com` (4 s timeout) and caches it in
+  `~/.dsh/sidebar-cards/usage-fx.json` for 12 hours. If the fetch fails the last cached
+  rate stays in use, and with no cache at all the fallback is 7.2 CNY per USD. The USD
+  footnote shows the rate actually used, or says the default rate is in use. This avoids
+  dsh-context's fixed 0.15 mapping; prices remain DeepSeek Flash's official CNY list
+  prices, with USD only a display conversion.
+
 ## [0.9.8] — 2026-12-30
 
 ### Changed

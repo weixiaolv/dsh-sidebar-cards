@@ -146,6 +146,8 @@
   "usage.last": "Último intercambio",
   "usage.scopeHint": "Sesiones de nivel superior y sus subagentes en el periodo elegido (sin historial heredado de forks)",
   "usage.priceNote": "Coste estimado según la tarifa de DeepSeek Flash (punta tarifa completa / valle mitad)",
+  "usage.fxNote": "USD convertidos a 1 USD = ¥{rate}",
+  "usage.fxFallbackNote": "USD con tasa predeterminada 1 USD = ¥{rate} (tasa en vivo no disponible)",
   "options.cards": "Tarjetas",
   "options.cardPlugins": "Tarjeta de plugins",
   "options.cardFiles": "Tarjeta de archivos del proyecto",

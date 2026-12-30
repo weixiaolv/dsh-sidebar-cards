@@ -385,6 +385,11 @@ function behaviourChecks(exportsObj) {
   check('usage cost tiny (4 decimals)', test.formatUsageCost(0.2568), '¥0.2568')
   check('usage cost sub-cent (4 decimals)', test.formatUsageCost(0.005), '¥0.0050')
   check('usage cost (zero)', test.formatUsageCost(0), '¥0')
+  check('usage currency zh-Hans', test.usageCurrencyForLang('zh-Hans'), 'cny')
+  check('usage currency zh-Hant', test.usageCurrencyForLang('zh-Hant'), 'cny')
+  check('usage currency en', test.usageCurrencyForLang('en'), 'usd')
+  check('usage cost usd', test.formatUsageCost(7, 'usd', 7), '$1.00')
+  check('usage cost usd tiny', test.formatUsageCost(1, 'usd', 7), '$0.1429')
   const both = test.usageEmpty()
   const bucket = { peak: Object.assign({}, both, { uncached: 1000000, output: 1000000 }), off: Object.assign({}, both, { uncached: 1000000, output: 1000000 }) }
   check('usage bucket tokens', test.usageBucketTokens(bucket), 4000000)

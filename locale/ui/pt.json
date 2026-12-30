@@ -146,6 +146,8 @@
   "usage.last": "Último intercâmbio",
   "usage.scopeHint": "Sessões de nível superior e os seus subagentes no período escolhido (sem histórico herdado de forks)",
   "usage.priceNote": "Custo estimado pela tabela do DeepSeek Flash (pico preço cheio / fora de pico metade)",
+  "usage.fxNote": "USD convertidos a 1 USD = ¥{rate}",
+  "usage.fxFallbackNote": "USD à taxa predefinida 1 USD = ¥{rate} (taxa em tempo real indisponível)",
   "options.cards": "Cartões",
   "options.cardPlugins": "Cartão de plugins",
   "options.cardFiles": "Cartão de ficheiros do projeto",

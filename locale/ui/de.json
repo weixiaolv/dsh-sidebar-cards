@@ -146,6 +146,8 @@
   "usage.last": "Letzter Austausch",
   "usage.scopeHint": "Top-Level-Sitzungen und ihre Subagenten im gewählten Zeitraum (vererbte Fork-Historie ausgeschlossen)",
   "usage.priceNote": "Kostenschätzung nach DeepSeek-Flash-Listenpreis (Spitzenzeit voll, Nebenzeit halb)",
+  "usage.fxNote": "USD umgerechnet mit 1 USD = ¥{rate}",
+  "usage.fxFallbackNote": "USD mit Standardkurs 1 USD = ¥{rate} (Live-Kurs nicht verfügbar)",
   "options.cards": "Karten",
   "options.cardPlugins": "Plugins-Karte",
   "options.cardFiles": "Projektdateien-Karte",

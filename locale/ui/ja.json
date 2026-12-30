@@ -146,6 +146,8 @@
   "usage.last": "このセッションの直近のやり取り",
   "usage.scopeHint": "選択した期間のトップレベルセッションとそのサブエージェントの使用量（フォークの継承履歴は含みません）",
   "usage.priceNote": "DeepSeek Flash の定価による概算（ピークは通常料金、オフピークは半額）",
+  "usage.fxNote": "USD は 1 USD = ¥{rate} で換算",
+  "usage.fxFallbackNote": "USD は既定レート 1 USD = ¥{rate} で換算（リアルタイム為替を取得できません）",
   "options.cards": "カード",
   "options.cardPlugins": "プラグインカード",
   "options.cardFiles": "プロジェクトファイルカード",

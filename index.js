@@ -264,6 +264,14 @@ const USAGE_CACHE_FILE = path.join(STATE_DIR, 'usage-cache.json')
 const USAGE_CACHE_VERSION = 3
 const USAGE_KEEP_DAYS = 40
 const USAGE_MAX_DAYS = 365
+// The card prices in CNY (DeepSeek's official list). Other UI languages show
+// USD, converted from that CNY amount using a live USD/CNY rate fetched here
+// and cached on disk; this is display-only, never used in the cost formula.
+const USAGE_FX_FILE = path.join(STATE_DIR, 'usage-fx.json')
+const USAGE_FX_URL = 'https://open.er-api.com/v6/latest/USD'
+const USAGE_FX_FALLBACK = 7.2
+const USAGE_FX_TTL = 12 * 3600 * 1000
+const USAGE_FX_RETRY = 15 * 60 * 1000
 const USAGE_LOCALE_SESSIONS = [
   process.env.DSC_SESSIONS_DIR,
   process.env.DSH_HOME ? path.join(process.env.DSH_HOME, 'sessions') : null,
@@ -604,6 +612,85 @@ function usageFamilyOf(cache, activeId) {
   return family
 }
 
+function usageFxFallback() {
+  return { cnyPerUsd: USAGE_FX_FALLBACK, fetchedAt: 0, updatedAt: 0, source: 'fallback' }
+}
+
+let usageFxCache = null
+let usageFxCheckedAt = 0
+let usageFxPromise = null
+
+async function loadUsageFxFile() {
+  try {
+    const raw = JSON.parse(await fs.readFile(USAGE_FX_FILE, 'utf8'))
+    const rate = Number(raw && raw.cnyPerUsd)
+    if (Number.isFinite(rate) && rate > 0) {
+      return {
+        cnyPerUsd: rate,
+        fetchedAt: Number(raw.fetchedAt) || 0,
+        updatedAt: Number(raw.updatedAt) || 0,
+        source: typeof raw.source === 'string' ? raw.source : 'open.er-api.com'
+      }
+    }
+  } catch (error) {
+    if (!(error && error.code === 'ENOENT')) await logHost('usage: fx cache unreadable: ' + describeError(error))
+  }
+  return null
+}
+
+async function fetchUsageFx() {
+  if (typeof fetch !== 'function') return null
+  try {
+    const signal =
+      typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function' ? AbortSignal.timeout(4000) : undefined
+    const response = await fetch(USAGE_FX_URL, { headers: { accept: 'application/json' }, signal })
+    if (!response.ok) throw new Error('HTTP ' + String(response.status))
+    const body = await response.json()
+    const rate = Number(body && body.result === 'success' && body.rates ? body.rates.CNY : NaN)
+    if (!Number.isFinite(rate) || rate <= 0) throw new Error('no CNY rate in the response')
+    const record = {
+      cnyPerUsd: rate,
+      fetchedAt: Date.now(),
+      updatedAt: Number(body.time_last_update_unix) ? Number(body.time_last_update_unix) * 1000 : 0,
+      source: 'open.er-api.com'
+    }
+    try {
+      await fs.mkdir(STATE_DIR, { recursive: true })
+      const tmp = USAGE_FX_FILE + '.tmp-' + process.pid
+      await fs.writeFile(tmp, JSON.stringify(record), 'utf8')
+      await fs.rename(tmp, USAGE_FX_FILE)
+    } catch (error) {
+      await logHost('usage: fx cache write failed: ' + describeError(error))
+    }
+    return record
+  } catch (error) {
+    await logHost('usage: exchange rate unavailable: ' + describeError(error))
+    return null
+  }
+}
+
+/** USD/CNY display rate: fresh from disk within 12 h, otherwise one shared
+ *  background-style fetch with a 4 s timeout. On failure the last cached rate
+ *  is kept; with no cache at all the fixed fallback is used. */
+async function usageFx() {
+  if (usageFxCache === null) usageFxCache = await loadUsageFxFile()
+  const now = Date.now()
+  if (usageFxCache !== null && now - usageFxCache.fetchedAt < USAGE_FX_TTL) return usageFxCache
+  if (usageFxPromise !== null) return usageFxPromise
+  if (now - usageFxCheckedAt < USAGE_FX_RETRY) return usageFxCache || usageFxFallback()
+  usageFxCheckedAt = now
+  usageFxPromise = (async () => {
+    const fetched = await fetchUsageFx()
+    if (fetched !== null) usageFxCache = fetched
+    return usageFxCache || usageFxFallback()
+  })()
+  try {
+    return await usageFxPromise
+  } finally {
+    usageFxPromise = null
+  }
+}
+
 function usageAggregate(cache, options) {
   const days = options.days
   const startKey = usageWindowStartKey(days)
@@ -658,6 +745,7 @@ function usageAggregate(cache, options) {
 
 async function usageStatsFor(body) {
   await ensureUsageCache()
+  const fxPromise = usageFx().catch(() => null)
   const days = Math.min(USAGE_MAX_DAYS, Math.max(1, Math.round(Number(body && body.days) || 1)))
   if (usageScan !== null && usageScan.running) {
     return { ready: false, progress: { done: usageScan.done, total: usageScan.total } }
@@ -673,7 +761,7 @@ async function usageStatsFor(body) {
     activeSessionId: typeof body.activeSessionId === 'string' ? body.activeSessionId : '',
     projectPath: typeof body.projectPath === 'string' ? body.projectPath : ''
   }
-  return usageAggregate(usageCache, options)
+  return { ...usageAggregate(usageCache, options), fx: (await fxPromise) || usageFxFallback() }
 }
 
 async function handleState(scope, request) {
@@ -992,4 +1080,12 @@ export function apply(ctx) {
 }
 
 // Exposed for a local probe script; not a public API.
-export const __usageTest = { usageStatsFor, usageTimeKey, usageTimeIsPeak, usageWindowStartKey, usageFamilyOf, usageAggregate }
+export const __usageTest = {
+  usageStatsFor,
+  usageTimeKey,
+  usageTimeIsPeak,
+  usageWindowStartKey,
+  usageFamilyOf,
+  usageAggregate,
+  usageFx
+}

@@ -186,6 +186,8 @@ function build(require) {
 			"usage.progress": "Calculating… {done}/{total}",
 			"usage.scopeHint": "Usage of top-level sessions and their subagents in the selected date range (inherited fork history excluded)",
 			"usage.priceNote": "Cost estimate at DeepSeek Flash list price (peak full price / off-peak half price)",
+			"usage.fxNote": "USD converted at 1 USD = ¥{rate}",
+			"usage.fxFallbackNote": "USD at default rate 1 USD = ¥{rate} (live rate unavailable)",
 			"options.cards": "Cards",
 			"options.cardPlugins": "Plugins card",
 			"options.cardFiles": "Project files card",
@@ -4272,6 +4274,7 @@ function build(require) {
 		// cache miss ¥2, cache hit ¥0.04, output ¥8; a cache write bills like a
 		// cache miss. This is an estimate, not a billing record.
 		const USAGE_PRICE = { input: 2, cacheRead: 0.04, cacheWrite: 2, output: 8 }
+		const USAGE_FX_FALLBACK = 7.2
 
 		const usageEmpty = () => ({ uncached: 0, cacheRead: 0, cacheWrite: 0, output: 0 })
 
@@ -4314,11 +4317,22 @@ function build(require) {
 			return String(Math.round(n))
 		}
 
-		function formatUsageCost(value) {
-			const n = Number(value) || 0
-			if (n >= 1) return '¥' + n.toFixed(2)
-			if (n === 0) return '¥0'
-			return '¥' + n.toFixed(4)
+		/** CNY is the stored/estimated currency. Non-Chinese card languages show
+		 *  USD, converted from the CNY estimate at the host's USD/CNY rate. */
+		function formatUsageCost(value, currency, rate) {
+			const usd = currency === 'usd'
+			const divisor = usd ? (Number(rate) > 0 ? Number(rate) : USAGE_FX_FALLBACK) : 1
+			const n = (Number(value) || 0) / divisor
+			const symbol = usd ? '$' : '¥'
+			if (n >= 1) return symbol + n.toFixed(2)
+			if (n === 0) return symbol + '0'
+			return symbol + n.toFixed(4)
+		}
+
+		/** Card language → display currency: Chinese (either script) uses ¥, every
+		 *  other language uses $. This mirrors dsh-context's language-based switch. */
+		function usageCurrencyForLang(code) {
+			return typeof code === 'string' && code.indexOf('zh') === 0 ? 'cny' : 'usd'
 		}
 
 		const USAGE_DAYS = [1, 3, 7, 30]
@@ -4344,12 +4358,13 @@ function build(require) {
 		}
 
 		/** Detailed hover text for one aggregate row: per-price-half token and cost. */
-		function usageBucketDetail(bucket, counts) {
+		function usageBucketDetail(bucket, counts, currency, rate) {
 			if (!bucket) return ''
 			const countText = usageCountsText(counts)
+			const money = (value) => formatUsageCost(value, currency, rate)
 			const half = (title, part, factor) => {
 				const read = (key) => Number(part && part[key]) || 0
-				const cost = (key, price) => formatUsageCost(((read(key) * price) / 1000000) * factor)
+				const cost = (key, price) => money(((read(key) * price) / 1000000) * factor)
 				const line = (label, key, price) => label + ' ' + formatUsageTokens(read(key)) + ' tokens · ' + cost(key, price)
 				const total =
 					((read('uncached') * USAGE_PRICE.input +
@@ -4364,7 +4379,7 @@ function build(require) {
 					line(t('usage.cacheRead'), 'cacheRead', USAGE_PRICE.cacheRead),
 					line(t('usage.cacheWrite'), 'cacheWrite', USAGE_PRICE.cacheWrite),
 					line(t('usage.output'), 'output', USAGE_PRICE.output),
-					t('usage.subtotal') + ' ' + formatUsageTokens((read('uncached') + read('cacheRead') + read('cacheWrite') + read('output'))) + ' tokens · ' + formatUsageCost(total)
+					t('usage.subtotal') + ' ' + formatUsageTokens((read('uncached') + read('cacheRead') + read('cacheWrite') + read('output'))) + ' tokens · ' + money(total)
 				].join('\n')
 			}
 			const sections = [
@@ -4378,10 +4393,11 @@ function build(require) {
 
 		/** Structured version of usageBucketDetail: the Tooltip renders it as a
 		 *  small aligned table instead of one wrapped text block. */
-		function usageBucketTooltip(bucket, counts) {
+		function usageBucketTooltip(bucket, counts, currency, rate) {
 			if (!bucket) return ''
 			const read = (part, key) => Number(part && part[key]) || 0
 			const rows = []
+			const money = (value) => formatUsageCost(value, currency, rate)
 			const countText = usageCountsText(counts)
 			if (countText !== '') rows.push(h('div', { className: 'dsc-usagetip-counts' }, countText))
 			const cell = (label, tokens, cost, extraClass) => [
@@ -4404,7 +4420,7 @@ function build(require) {
 				]
 				for (const [label, key, price] of items) {
 					const count = read(part, key)
-					rows.push(...cell(label, formatUsageTokens(count), formatUsageCost(((count * price) / 1000000) * factor)))
+					rows.push(...cell(label, formatUsageTokens(count), money(((count * price) / 1000000) * factor)))
 				}
 				const totalTokens = read(part, 'uncached') + read(part, 'cacheRead') + read(part, 'cacheWrite') + read(part, 'output')
 				const total =
@@ -4414,7 +4430,7 @@ function build(require) {
 						read(part, 'output') * USAGE_PRICE.output) /
 						1000000) *
 					factor
-				rows.push(...cell(t('usage.subtotal'), formatUsageTokens(totalTokens), formatUsageCost(total), 'dsc-usagetip-subtotal'))
+				rows.push(...cell(t('usage.subtotal'), formatUsageTokens(totalTokens), money(total), 'dsc-usagetip-subtotal'))
 			}
 			section(t('usage.peak'), bucket.peak || usageEmpty(), 1, true)
 			section(t('usage.off'), bucket.off || usageEmpty(), 0.5, false)
@@ -4422,10 +4438,10 @@ function build(require) {
 		}
 
 		/** Hovering a usage row opens the structured breakdown after 0.8 s. */
-		function usageHint(bucket, counts) {
+		function usageHint(bucket, counts, currency, rate) {
 			return function withUsageHint(node) {
-				if (Tooltip === null) return React.cloneElement(node, { title: usageBucketDetail(bucket, counts) })
-				return h(Tooltip, { label: usageBucketTooltip(bucket, counts), delayMs: 800 }, node)
+				if (Tooltip === null) return React.cloneElement(node, { title: usageBucketDetail(bucket, counts, currency, rate) })
+				return h(Tooltip, { label: usageBucketTooltip(bucket, counts, currency, rate), delayMs: 800 }, node)
 			}
 		}
 
@@ -4506,8 +4522,12 @@ function build(require) {
 						: t('usage.calculating')
 
 			const open = stateNow.usageCollapsed !== true
+			const displayCurrency = usageCurrencyForLang(currentLang())
+			const hostFxRate = usage && usage.fx ? Number(usage.fx.cnyPerUsd) : NaN
+			const fxRate = Number.isFinite(hostFxRate) && hostFxRate > 0 ? hostFxRate : USAGE_FX_FALLBACK
+			const fxLive = !!(usage && usage.fx && usage.fx.source === 'open.er-api.com')
 			const line = (label, bucket, counts) =>
-				usageHint(bucket, counts)(
+				usageHint(bucket, counts, displayCurrency, fxRate)(
 					h(
 						'div',
 						{ className: 'dsc-usagerow', tabIndex: 0 },
@@ -4516,7 +4536,7 @@ function build(require) {
 							'span',
 							{ className: 'dsc-usagevalue' },
 							h('span', { className: 'dsc-usagetokens' }, formatUsageTokens(usageBucketTokens(bucket))),
-							h('span', { className: 'dsc-usagecost' }, formatUsageCost(usageBucketCost(bucket)))
+							h('span', { className: 'dsc-usagecost' }, formatUsageCost(usageBucketCost(bucket), displayCurrency, fxRate))
 						)
 					)
 				)
@@ -4573,7 +4593,18 @@ function build(require) {
 										line(t('usage.last'), usage.last, usage.counts ? usage.counts.last : undefined)
 									]
 								: h('div', { className: 'dsc-usagebusy' }, busyText),
-							h('div', { className: 'dsc-usageprice' }, t('usage.priceNote'))
+							ready && displayCurrency === 'usd'
+								? [
+										h('div', { className: 'dsc-usageprice' }, t('usage.priceNote')),
+										h(
+											'div',
+											{ className: 'dsc-usageprice' },
+											fxLive
+												? tf('usage.fxNote', { rate: fxRate.toFixed(2) })
+												: tf('usage.fxFallbackNote', { rate: fxRate.toFixed(2) })
+										)
+									]
+								: h('div', { className: 'dsc-usageprice' }, t('usage.priceNote'))
 						)
 					: null
 			)
@@ -5625,6 +5656,7 @@ html.dsc-on [class*="panelList"],html.dsc-on [data-sidebar-scrollport] > nav{dis
 			usageBucketTooltip: usageBucketTooltip,
 			formatUsageTokens: formatUsageTokens,
 			formatUsageCost: formatUsageCost,
+			usageCurrencyForLang: usageCurrencyForLang,
 			getState: getState,
 			setState: setState
 		}

@@ -146,6 +146,8 @@
   "usage.last": "本會話最近一次溝通",
   "usage.scopeHint": "所選日期範圍內的頂層會話及其子代理會話用量（不含 fork 繼承的歷史）",
   "usage.priceNote": "費用依 DeepSeek Flash 官方價估算（高峰全價 / 離峰半價）",
+  "usage.fxNote": "美元按 1 USD = ¥{rate} 折算",
+  "usage.fxFallbackNote": "美元按預設匯率 1 USD = ¥{rate} 折算（即時匯率暫不可用）",
   "options.cards": "卡片",
   "options.cardPlugins": "外掛卡",
   "options.cardFiles": "專案檔案卡",
