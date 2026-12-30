@@ -13,6 +13,30 @@ All notable changes to this plugin. The format follows
   existing time-window, subagent, fork-inheritance and scope rules. Two new labels
   (`usage.tipSessions`, `usage.tipProjects`) are translated in all nine locales.
 
+## [0.9.11] — 2026-12-31
+
+### Added
+
+- Card tab groups: drag a card's grip or tab onto another card to put them into one shared
+  tab group. Any combination works (all four cards together, or Workspaces alone with the
+  other three in one group). Tabs keep drag-and-drop between groups; dropping on a tab
+  inserts before/after it, dropping on a card body appends, dropping on a sibling tab
+  reorders inside the group, and dropping on the dashed strip at the bottom (shown while
+  dragging from a multi-tab group) splits the dragged card out into its own card. Groups
+  and each group's active tab persist in `cardGroups`; `cardOrder` is now the flattened
+  compatibility view. The Host whitelist accepts `cardGroups`.
+- A group containing Workspaces stays the flexible block (whichever tab is active); a tab
+  header carries the collapse caret, the tab list and the active card's action buttons.
+  Card-local state in an inactive tab is dropped on switch (the card unmounts).
+- The Workspaces card's `data-card` attribute is now `workspaces` (was `workspace`), so
+  card targeting, splitting and drop lookups are consistent.
+
+### Changed
+
+- Card drag now merges into the target card's group instead of reordering by the drop's
+  vertical position; use tabs/split to arrange groups. `card.drag` and the new
+  `card.detachZone` labels are translated in all nine locales.
+
 ## [0.9.10] — 2026-12-30
 
 ### Changed

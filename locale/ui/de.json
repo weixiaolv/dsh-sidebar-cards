@@ -138,7 +138,7 @@
   "options.favoriteOnlyOff": "Alle Arbeitsbereiche anzeigen",
   "files.revealFailed": "Pfad konnte nicht angezeigt werden",
   "card.usage": "Verbrauch",
-  "card.drag": "Zum Sortieren ziehen",
+  "card.drag": "Ziehen zum Gruppieren oder Verschieben",
   "usage.days": "{n} T.",
   "usage.allHistory": "Gesamter Verlauf",
   "usage.allHistoryTitle": "Nutzung über den gesamten Zeitraum",
@@ -168,5 +168,6 @@
   "usage.tipTokens": "Tokens",
   "usage.tipCost": "Kosten",
   "usage.tipSessions": "Sitzungen",
-  "usage.tipProjects": "Projekte"
+  "usage.tipProjects": "Projekte",
+  "card.detachZone": "Hier ablegen, um eine eigene Karte daraus zu machen"
 }

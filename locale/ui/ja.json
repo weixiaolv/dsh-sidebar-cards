@@ -138,7 +138,7 @@
   "options.favoriteOnlyOff": "すべてのワークスペースを表示",
   "files.revealFailed": "ファイルマネージャーで表示できませんでした",
   "card.usage": "使用量",
-  "card.drag": "ドラッグして並べ替え",
+  "card.drag": "ドラッグしてグループ化・移動",
   "usage.days": "{n}日",
   "usage.allHistory": "全期間",
   "usage.allHistoryTitle": "全期間の使用量",
@@ -168,5 +168,6 @@
   "usage.tipTokens": "トークン",
   "usage.tipCost": "費用",
   "usage.tipSessions": "セッション数",
-  "usage.tipProjects": "プロジェクト数"
+  "usage.tipProjects": "プロジェクト数",
+  "card.detachZone": "ここにドロップして独立したカードに分ける"
 }

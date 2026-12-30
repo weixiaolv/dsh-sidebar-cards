@@ -138,7 +138,7 @@
   "options.favoriteOnlyOff": "Показать все рабочие пространства",
   "files.revealFailed": "Не удалось показать путь",
   "card.usage": "Расход",
-  "card.drag": "Перетащите, чтобы изменить порядок",
+  "card.drag": "Перетащите, чтобы сгруппировать или переместить",
   "usage.days": "{n} д",
   "usage.allHistory": "Вся история",
   "usage.allHistoryTitle": "Использование за всё время",
@@ -168,5 +168,6 @@
   "usage.tipTokens": "Токены",
   "usage.tipCost": "Стоимость",
   "usage.tipSessions": "Сессии",
-  "usage.tipProjects": "Проекты"
+  "usage.tipProjects": "Проекты",
+  "card.detachZone": "Отпустите здесь, чтобы отделить в отдельную карточку"
 }

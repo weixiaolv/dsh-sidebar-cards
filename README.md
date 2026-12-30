@@ -28,9 +28,13 @@ plugin management, and project file management — all in one column.
   (open.er-api.com, cached 12 h; falls back to 7.2 when unavailable).
   The **All history** chip next to the day chips asks for confirmation first, because
   scanning every session log from the beginning can take a long time.
-- **Optional cards & order** — the Plugins and Project files cards can be turned off from
-  the same *Cards* section (both default on). Drag the grip at the left of any card header
-  to reorder the cards; the order is remembered.
+- **Optional cards & card groups** — the Plugins and Project files cards can be turned off
+  from the same *Cards* section (both default on). Drag a card's grip (or a tab) onto
+  another card to put them in one shared tab group; drop it on a tab to place it before or
+  after that tab. While dragging, a dashed split strip appears at the bottom — drop the
+  tab there to pull it out as its own card again. Any arrangement works, for example all
+  four cards in one group, or Workspaces alone with the other three in another group.
+  Groups and the active tab are remembered.
 
 ## Install
 

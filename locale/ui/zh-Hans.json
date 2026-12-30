@@ -138,7 +138,7 @@
   "options.favoriteOnlyOff": "显示全部工作区",
   "files.revealFailed": "无法在文件管理器中显示",
   "card.usage": "消耗",
-  "card.drag": "拖动调整卡片顺序",
+  "card.drag": "拖动以分组或移动",
   "usage.days": "{n}天",
   "usage.allHistory": "全部历史",
   "usage.allHistoryTitle": "全部历史消耗",
@@ -168,5 +168,6 @@
   "usage.tipTokens": "Token",
   "usage.tipCost": "费用",
   "usage.tipSessions": "会话数",
-  "usage.tipProjects": "项目数"
+  "usage.tipProjects": "项目数",
+  "card.detachZone": "拖到这里拆成独立卡片"
 }

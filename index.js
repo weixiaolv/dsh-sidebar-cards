@@ -218,6 +218,7 @@ function normalizeState(raw) {
     'usageCollapsed',
     'usageDays',
     'cardOrder',
+    'cardGroups',
     'cardsShow',
     'updatedAt'
   ]

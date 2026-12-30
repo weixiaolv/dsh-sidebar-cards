@@ -138,7 +138,7 @@
   "options.favoriteOnlyOff": "Mostrar todos os espaços de trabalho",
   "files.revealFailed": "Não foi possível mostrar o caminho",
   "card.usage": "Consumo",
-  "card.drag": "Arraste para reordenar",
+  "card.drag": "Arraste para agrupar ou mover",
   "usage.days": "{n} d",
   "usage.allHistory": "Todo o histórico",
   "usage.allHistoryTitle": "Uso de todo o histórico",
@@ -168,5 +168,6 @@
   "usage.tipTokens": "Tokens",
   "usage.tipCost": "Custo",
   "usage.tipSessions": "Sessões",
-  "usage.tipProjects": "Projetos"
+  "usage.tipProjects": "Projetos",
+  "card.detachZone": "Solte aqui para separar num cartão independente"
 }

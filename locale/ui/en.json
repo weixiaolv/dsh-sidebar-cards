@@ -138,7 +138,7 @@
   "options.favoriteOnlyOff": "Show all workspaces",
   "files.revealFailed": "Could not reveal the path",
   "card.usage": "Usage",
-  "card.drag": "Drag to reorder",
+  "card.drag": "Drag to group or move",
   "usage.days": "{n}d",
   "usage.allHistory": "All history",
   "usage.allHistoryTitle": "All-time usage",
@@ -168,5 +168,6 @@
   "usage.tipTokens": "Tokens",
   "usage.tipCost": "Cost",
   "usage.tipSessions": "Sessions",
-  "usage.tipProjects": "Projects"
+  "usage.tipProjects": "Projects",
+  "card.detachZone": "Drop here to split into its own card"
 }

@@ -310,6 +310,36 @@ if (rootComponent !== undefined && exportsForTest && exportsForTest.__test && ty
   }
 }
 
+if (rootComponent !== undefined && exportsForTest && exportsForTest.__test && typeof exportsForTest.__test.setState === 'function') {
+  const test = exportsForTest.__test
+  const before = test.getState()
+  try {
+    test.setState({
+      cardsShow: { plugins: true, files: true, usage: true },
+      cardGroups: [{ cards: ['workspaces', 'plugins', 'files', 'usage'], active: 'plugins' }],
+      workspaceCollapsed: false,
+      pluginCollapsed: false,
+      filesCollapsed: false,
+      usageCollapsed: false
+    })
+    HookState.index = 0
+    const tree = rootComponent({
+      workspacesStore: emptyStore,
+      sessionsStore: emptyStore,
+      pluginEntriesStore: emptyStore,
+      actions: {},
+      wide: true,
+      width: 320
+    })
+    renderTree(tree, 0)
+    ok('grouped cards render with a shared tab header')
+  } catch (error) {
+    fail('grouped cards threw: ' + error.message)
+  } finally {
+    test.setState(before)
+  }
+}
+
 if (switchComponent !== undefined) {
   try {
     HookState.index = 0
@@ -371,6 +401,22 @@ function behaviourChecks(exportsObj) {
   // optional cards: defaults, normalised order, days clamp
   check('cardsShow defaults', test.sanitize({}).cardsShow, { plugins: true, files: true, usage: false })
   check('cardOrder normalise', test.sanitize({ cardOrder: ['usage', 'bogus', 'usage'] }).cardOrder, ['usage', 'workspaces', 'plugins', 'files'])
+  const grouped = test.sanitize({ cardGroups: [{ cards: ['workspaces', 'usage'], active: 'usage' }, { cards: ['files', 'plugins'], active: 'bogus' }] })
+  check('cardGroups active fallback', grouped.cardGroups, [{ cards: ['workspaces', 'usage'], active: 'usage' }, { cards: ['files', 'plugins'], active: 'files' }])
+  check('cardOrder flatten from groups', grouped.cardOrder, ['workspaces', 'usage', 'files', 'plugins'])
+  check('cardGroups complete missing cards', test.sanitize({ cardGroups: [{ cards: ['usage'] }] }).cardOrder, ['usage', 'workspaces', 'plugins', 'files'])
+  const singleGroups = test.sanitize({}).cardGroups
+  const merged = test.mergeCardGroups(singleGroups, 'usage', 'files', false, false)
+  check('merge cards into one group', merged.map((g) => g.cards.join('+')).join('|'), 'workspaces|plugins|files+usage')
+  check('dropped card becomes active', merged.find((g) => g.cards.indexOf('usage') !== -1).active, 'usage')
+  const reordered = test.mergeCardGroups(merged, 'files', 'usage', true, true)
+  check('reorder tabs in a group', reordered.find((g) => g.cards.indexOf('usage') !== -1).cards.join('+'), 'usage+files')
+  const allGroup = [{ cards: ['workspaces', 'plugins', 'files', 'usage'], active: 'workspaces' }]
+  const shown = { cardsShow: { plugins: true, files: true, usage: true } }
+  const detachedFirst = test.detachCardGroups(allGroup, 'workspaces', shown)
+  check('detach first tab before group', detachedFirst.map((g) => g.cards.join('+')).join('|'), 'workspaces|plugins+files+usage')
+  const detachedLater = test.detachCardGroups(allGroup, 'files', shown)
+  check('detach later tab after group', detachedLater.map((g) => g.cards.join('+')).join('|'), 'workspaces+plugins+usage|files')
   check('usageDays clamp', test.sanitize({ usageDays: 0 }).usageDays, 1)
 
   // usage aggregation: bucket names map from the projection, price is per million
