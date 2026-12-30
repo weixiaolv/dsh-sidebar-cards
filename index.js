@@ -261,7 +261,7 @@ async function writeState(raw) {
 // projection only holds a session-lifetime total, so the Host reads the durable
 // session logs itself, keeps an incremental cache, and serves the aggregate.
 const USAGE_CACHE_FILE = path.join(STATE_DIR, 'usage-cache.json')
-const USAGE_CACHE_VERSION = 2
+const USAGE_CACHE_VERSION = 3
 const USAGE_KEEP_DAYS = 40
 const USAGE_MAX_DAYS = 365
 const USAGE_LOCALE_SESSIONS = [
@@ -476,6 +476,7 @@ async function scanOneUsageFile(cache, file) {
       turn: usageZeroBucket(),
       path: file.path,
       subagent: false,
+      parentSession: '',
       inheritedUntil: -1
     }
     cache.sessions[file.id] = record
@@ -486,6 +487,7 @@ async function scanOneUsageFile(cache, file) {
   const days = record.days && typeof record.days === 'object' ? record.days : {}
   let cwd = typeof record.cwd === 'string' ? record.cwd : ''
   let subagent = record.subagent === true
+  let parentSession = typeof record.parentSession === 'string' ? record.parentSession : ''
   for (let index = 0; index < lines.length; index += 1) {
     const line = lines[index]
     if (line === '') continue
@@ -495,6 +497,7 @@ async function scanOneUsageFile(cache, file) {
           const header = JSON.parse(line)
           if (typeof header.cwd === 'string') cwd = header.cwd
           subagent = header.origin === 'subagent'
+          if (typeof header.parentSession === 'string') parentSession = header.parentSession
         } catch {
           /* a damaged header does not stop the scan */
         }
@@ -534,6 +537,7 @@ async function scanOneUsageFile(cache, file) {
   record.path = file.path
   record.cwd = cwd
   record.subagent = subagent
+  record.parentSession = parentSession
   record.inheritedUntil = inheritedUntil
   record.days = days
   record.turn = turn
@@ -570,6 +574,36 @@ function usagePathOf(value) {
     .replace(/\/+$/, '')
 }
 
+/** The active session plus every subagent descended from it (parentSession
+ *  chain). dsh-context's per-session "family" is the same set. */
+function usageFamilyOf(cache, activeId) {
+  const family = new Set()
+  if (typeof activeId !== 'string' || activeId === '') return family
+  const children = new Map()
+  for (const [id, record] of Object.entries(cache.sessions)) {
+    if (record.subagent !== true) continue
+    const parent = record.parentSession
+    if (typeof parent !== 'string' || parent === '') continue
+    let list = children.get(parent)
+    if (!list) {
+      list = []
+      children.set(parent, list)
+    }
+    list.push(id)
+  }
+  const queue = [activeId]
+  family.add(activeId)
+  while (queue.length > 0) {
+    const id = queue.pop()
+    for (const child of children.get(id) || []) {
+      if (family.has(child)) continue
+      family.add(child)
+      queue.push(child)
+    }
+  }
+  return family
+}
+
 function usageAggregate(cache, options) {
   const days = options.days
   const startKey = usageWindowStartKey(days)
@@ -581,8 +615,7 @@ function usageAggregate(cache, options) {
   const allProjects = new Set()
   let allSessions = 0
   let projectSessions = 0
-  let sessionSessions = 0
-  let lastSessions = 0
+  const activeFamily = usageFamilyOf(cache, options.activeSessionId)
   for (const [id, record] of Object.entries(cache.sessions)) {
     let daySum = usageZeroBucket()
     for (const [key, bucket] of Object.entries(record.days || {})) {
@@ -591,25 +624,19 @@ function usageAggregate(cache, options) {
     const dayHasUsage = usageBucketTotalTokens(daySum) > 0
     const recordPath = usagePathOf(record.cwd)
     const matchesProject = projectPath !== '' && recordPath === projectPath
-    // Only top-level sessions are listed in the workspace sidebar. Subagent
-    // logs are one call body per worker; counting them would inflate "all
-    // projects" and "this project" beyond what the user sees as sessions.
-    if (record.subagent !== true) {
-      usageAddBucket(all, daySum)
-      if (matchesProject) usageAddBucket(project, daySum)
-      // Count only sessions that contributed usage in the selected window, so
-      // the count explains the aggregate, not every session on disk.
-      if (dayHasUsage) {
-        allSessions += 1
-        if (recordPath !== '') allProjects.add(recordPath)
-        if (matchesProject) projectSessions += 1
-      }
+    // Totals include subagent sessions: they make real model calls. A top-level
+    // session's count still counts only that session (like dsh-context), while
+    // its usage includes its whole subagent family.
+    usageAddBucket(all, daySum)
+    if (matchesProject) usageAddBucket(project, daySum)
+    if (record.subagent !== true && dayHasUsage) {
+      allSessions += 1
+      if (recordPath !== '') allProjects.add(recordPath)
+      if (matchesProject) projectSessions += 1
     }
+    if (activeFamily.has(id)) usageAddBucket(session, daySum)
     if (id === options.activeSessionId) {
-      usageAddBucket(session, daySum)
       usageAddBucket(last, record.turn || usageZeroBucket())
-      if (dayHasUsage) sessionSessions = 1
-      if (usageBucketTotalTokens(record.turn) > 0) lastSessions = 1
     }
   }
   return {
@@ -623,8 +650,8 @@ function usageAggregate(cache, options) {
     counts: {
       all: { sessions: allSessions, projects: allProjects.size },
       project: { sessions: projectSessions },
-      session: { sessions: sessionSessions },
-      last: { sessions: lastSessions }
+      session: { sessions: usageBucketTotalTokens(session) > 0 ? 1 : 0 },
+      last: { sessions: usageBucketTotalTokens(last) > 0 ? 1 : 0 }
     }
   }
 }
@@ -965,4 +992,4 @@ export function apply(ctx) {
 }
 
 // Exposed for a local probe script; not a public API.
-export const __usageTest = { usageStatsFor, usageTimeKey, usageTimeIsPeak, usageWindowStartKey, usageAggregate }
+export const __usageTest = { usageStatsFor, usageTimeKey, usageTimeIsPeak, usageWindowStartKey, usageFamilyOf, usageAggregate }

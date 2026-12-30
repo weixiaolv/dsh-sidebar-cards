@@ -13,6 +13,21 @@ All notable changes to this plugin. The format follows
   existing time-window, subagent, fork-inheritance and scope rules. Two new labels
   (`usage.tipSessions`, `usage.tipProjects`) are translated in all nine locales.
 
+## [0.9.6] — 2026-12-30
+
+### Fixed
+
+- Usage totals include **subagent sessions' own usage** again (their inherited seed
+  prefix is still skipped). `本会话` now sums the active session with all its descendant
+  subagents via the header `parentSession` chain, the same "family" merge dsh-context
+  does. This closes the remaining gap against dsh-context: on this machine its 7-day
+  totals were 3.8B tokens / ¥154.17, while our 3.73B / ¥146.72 had left out 58.2M tokens
+  / ¥7.45 of subagent usage. Session and project counts still count top-level sessions
+  only (11 sessions), matching dsh-context's 全部会话 count.
+- Cache version 3 stores each session's parentSession so the active session's family can
+  be assembled. Tooltip scope text, README and spec now state that subagent usage is
+  included.
+
 ## [0.9.5] — 2026-12-29
 
 ### Changed

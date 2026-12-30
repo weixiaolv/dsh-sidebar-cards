@@ -144,7 +144,7 @@
   "usage.project": "本專案",
   "usage.session": "本會話",
   "usage.last": "本會話最近一次溝通",
-  "usage.scopeHint": "所選時間窗口內的頂層會話用量（不含子代理會話與 fork 繼承的歷史）",
+  "usage.scopeHint": "所選日期範圍內的頂層會話及其子代理會話用量（不含 fork 繼承的歷史）",
   "usage.priceNote": "費用依 DeepSeek Flash 官方價估算（高峰全價 / 離峰半價）",
   "options.cards": "卡片",
   "options.cardPlugins": "外掛卡",
