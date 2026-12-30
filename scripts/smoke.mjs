@@ -382,8 +382,9 @@ function behaviourChecks(exportsObj) {
   check('usage format', test.formatUsageTokens(1500000), '1.50M')
   check('usage cost cents (>=100)', test.formatUsageCost(154.32), '¥154.32')
   check('usage cost cents (whole)', test.formatUsageCost(154), '¥154.00')
-  check('usage cost cents (small)', test.formatUsageCost(0.2568), '¥0.26')
-  check('usage cost cents (zero)', test.formatUsageCost(0), '¥0.00')
+  check('usage cost tiny (4 decimals)', test.formatUsageCost(0.2568), '¥0.2568')
+  check('usage cost sub-cent (4 decimals)', test.formatUsageCost(0.005), '¥0.0050')
+  check('usage cost (zero)', test.formatUsageCost(0), '¥0')
   const both = test.usageEmpty()
   const bucket = { peak: Object.assign({}, both, { uncached: 1000000, output: 1000000 }), off: Object.assign({}, both, { uncached: 1000000, output: 1000000 }) }
   check('usage bucket tokens', test.usageBucketTokens(bucket), 4000000)

@@ -13,6 +13,15 @@ All notable changes to this plugin. The format follows
   existing time-window, subagent, fork-inheritance and scope rules. Two new labels
   (`usage.tipSessions`, `usage.tipProjects`) are translated in all nine locales.
 
+## [0.9.8] — 2026-12-30
+
+### Changed
+
+- Cost formatting keeps the cents for amounts of 1 yuan or more (`¥154.32`) while
+  small amounts (below ¥1, such as a single exchange) keep four decimals
+  (`¥0.2568`, `¥0.0050`); zero stays `¥0`. This restores the useful precision for
+  the "last exchange" row after 0.9.7 rounded it to cents.
+
 ## [0.9.7] — 2026-12-30
 
 ### Changed

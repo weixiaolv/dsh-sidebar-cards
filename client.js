@@ -4316,7 +4316,9 @@ function build(require) {
 
 		function formatUsageCost(value) {
 			const n = Number(value) || 0
-			return '¥' + n.toFixed(2)
+			if (n >= 1) return '¥' + n.toFixed(2)
+			if (n === 0) return '¥0'
+			return '¥' + n.toFixed(4)
 		}
 
 		const USAGE_DAYS = [1, 3, 7, 30]
