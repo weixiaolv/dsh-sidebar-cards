@@ -5630,7 +5630,15 @@ html.dsc-on [class*="panelList"],html.dsc-on [data-sidebar-scrollport] > nav{dis
 `
 
 		function ensureStyles() {
-			if (document.getElementById(STYLE_ID) !== null) return
+			const existing = document.getElementById(STYLE_ID)
+			if (existing !== null) {
+				// A hot-reloaded client bundle can arrive while the old <style> is still
+				// in <head>. Keep its node but replace the text, otherwise classes added
+				// since that page load (for example the grouped card tab buttons) never
+				// get their rules and fall back to the shell's bordered <button> style.
+				if (existing.textContent !== CSS) existing.textContent = CSS
+				return
+			}
 			const element = document.createElement('style')
 			element.id = STYLE_ID
 			element.textContent = CSS

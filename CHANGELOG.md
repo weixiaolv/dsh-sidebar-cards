@@ -4,6 +4,17 @@ All notable changes to this plugin. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.9.13] — 2026-12-31
+
+### Fixed
+
+- Style injection refreshes the existing `<style id="dsh-sidebar-cards/styles">` when a
+  client bundle is hot-reloaded: if its text differs from the current CSS, the text is
+  replaced instead of returning early. Hot-updating in the running desktop app from an
+  older version to a version that adds new CSS classes (such as the 0.9.11/0.9.12 grouped
+  card tab buttons and collapse caret) now applies the new rules immediately instead of
+  leaving those buttons with the shell's bordered `<button>` style until the app restarts.
+
 ## [0.9.12] — 2026-12-31
 
 ### Added
